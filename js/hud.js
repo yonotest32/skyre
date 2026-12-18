@@ -15,6 +15,8 @@ window.PVO = window.PVO || {};
   const touchReload = document.getElementById('touch-reload');
   const touchInteract = document.getElementById('touch-interact');
   const touchDrive = document.getElementById('touch-drive');
+  const touchJoystick = document.getElementById('touch-joystick');
+  const touchVehicleControls = document.getElementById('touch-vehicle-controls');
   const touchZoom = document.getElementById('touch-zoom');
   const zrkCameraPosition = new THREE.Vector3();
   let touchFirePointerId = null;
@@ -640,7 +642,8 @@ window.PVO = window.PVO || {};
         interactPrompt.style.display = 'none';
       }
       if (touchInteract) {
-        touchInteract.hidden = !state.onTurret && !state.drivingPickup && distToTurret > 5.2;
+        touchInteract.hidden = state.drivingPickup ||
+          (!state.onTurret && distToTurret > 5.2);
       }
       if (touchDrive) {
         const canDrivePickup = PVO.canDrivePickup && PVO.canDrivePickup();
@@ -650,13 +653,32 @@ window.PVO = window.PVO || {};
         if (touchDrive.getAttribute('aria-label') !== driveLabel) {
           touchDrive.setAttribute('aria-label', driveLabel);
         }
+        const driveText = touchDrive.querySelector('span');
+        if (driveText) {
+          driveText.textContent = PVO.t(state.drivingPickup
+            ? 'touchDriveExitShort'
+            : 'touchDriveEnterShort');
+        }
         const driveIcon = touchDrive.querySelector('i');
         if (driveIcon) {
           driveIcon.className = `fa-solid ${state.drivingPickup ? 'fa-right-from-bracket' : 'fa-car-side'}`;
         }
+        touchDrive.classList.toggle('is-exit', state.drivingPickup);
+      }
+      if (touchJoystick) {
+        touchJoystick.hidden = state.onTurret || state.drivingPickup;
+      }
+      if (touchVehicleControls) {
+        touchVehicleControls.hidden = !state.drivingPickup;
+      }
+      if (touchFire) {
+        touchFire.hidden = state.drivingPickup;
+      }
+      if (touchReload) {
+        touchReload.hidden = state.drivingPickup;
       }
       if (touchZoom) {
-        touchZoom.hidden = !state.onTurret;
+        touchZoom.hidden = !state.onTurret || state.drivingPickup;
         touchZoom.setAttribute('aria-pressed', state.zoomed ? 'true' : 'false');
       }
 

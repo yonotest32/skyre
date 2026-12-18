@@ -14,6 +14,7 @@
   const canvas = PVO.canvas;
   const sound = PVO.sound;
   const baseHeight = PVO.baseHeight;
+  const terrainGroundHeightAt = (x, z) => PVO.getTerrainSurfaceHeight(x, z);
 
   const camera = new THREE.PerspectiveCamera(PVO.profile.settings.fov, window.innerWidth / window.innerHeight, 0.08, 2200);
   PVO.camera = camera;
@@ -45,6 +46,9 @@
     drivingPickup: false,
     vehicleSpeed: 0,
     vehicleSteering: 0,
+    touchVehicleSteering: 0,
+    touchGas: false,
+    touchBrake: false,
     walkPos: new THREE.Vector3(0, baseHeight + 1.75, 3.4),
     walkVelY: 0,
     grounded: true,
@@ -1208,6 +1212,13 @@
   };
   PVO.clearTouchMovement = function () {
     keys.KeyW = keys.KeyS = keys.KeyA = keys.KeyD = false;
+    state.touchVehicleSteering = 0;
+    state.touchGas = false;
+    state.touchBrake = false;
+    const steeringIcon = document.querySelector('#touch-steering i');
+    if (steeringIcon) steeringIcon.style.transform = 'rotate(0deg)';
+    document.querySelectorAll('#touch-vehicle-controls .touch-pedal')
+      .forEach(button => button.classList.remove('is-pressed'));
   };
 
   document.addEventListener('pointerlockchange', () => {
@@ -1226,6 +1237,7 @@
       state.firing = false;
       state.zoomed = false;
       Object.keys(keys).forEach(k => { keys[k] = false; });
+      PVO.clearTouchMovement();
       if (state.dead) {
         PVO.ui.overlay.style.display = 'none';
         PVO.ui.hud.style.display = 'none';
@@ -1348,6 +1360,60 @@
     });
   });
 
+  const touchSteering = document.getElementById('touch-steering');
+  const touchSteeringIcon = touchSteering.querySelector('i');
+  let steeringPointerId = null;
+  let steeringStartX = 0;
+  touchSteering.addEventListener('pointerdown', event => {
+    if (!state.playing || !state.drivingPickup) return;
+    steeringPointerId = event.pointerId;
+    steeringStartX = event.clientX;
+    touchSteering.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  });
+  touchSteering.addEventListener('pointermove', event => {
+    if (event.pointerId !== steeringPointerId) return;
+    const dragLimit = Math.max(36, touchSteering.clientWidth * 0.58);
+    const steering = THREE.MathUtils.clamp((steeringStartX - event.clientX) / dragLimit, -1, 1);
+    state.touchVehicleSteering = steering;
+    touchSteeringIcon.style.transform = `rotate(${-steering * 120}deg)`;
+    event.preventDefault();
+  });
+  function releaseTouchSteering(event) {
+    if (event.pointerId !== steeringPointerId) return;
+    steeringPointerId = null;
+    state.touchVehicleSteering = 0;
+    touchSteeringIcon.style.transform = 'rotate(0deg)';
+  }
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(eventName => {
+    touchSteering.addEventListener(eventName, releaseTouchSteering);
+  });
+
+  function bindTouchPedal(buttonId, stateKey) {
+    const button = document.getElementById(buttonId);
+    let pointerId = null;
+    button.addEventListener('pointerdown', event => {
+      if (!state.playing || !state.drivingPickup) return;
+      pointerId = event.pointerId;
+      button.setPointerCapture(event.pointerId);
+      state[stateKey] = true;
+      button.classList.add('is-pressed');
+      event.preventDefault();
+    });
+    const release = event => {
+      if (event.pointerId !== pointerId) return;
+      pointerId = null;
+      state[stateKey] = false;
+      button.classList.remove('is-pressed');
+    };
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(eventName => {
+      button.addEventListener(eventName, release);
+    });
+  }
+  bindTouchPedal('touch-accelerate', 'touchGas');
+  bindTouchPedal('touch-brake', 'touchBrake');
+  window.addEventListener('blur', PVO.clearTouchMovement);
+
   document.addEventListener('mousemove', (e) => {
     if (!state.playing || PVO.isTouchDevice) return;
     if (performance.now() - state.lockAcquiredAt < 140) return;
@@ -1463,14 +1529,19 @@
 
   function updatePickupDriving(dt) {
     const pickup = PVO.pickupGroup;
-    const forwardInput = (keys.KeyW || keys.ArrowUp ? 1 : 0) -
+    const forwardInput = (state.touchGas || keys.KeyW || keys.ArrowUp ? 1 : 0) -
       (keys.KeyS || keys.ArrowDown ? 1 : 0);
-    const steeringInput = (keys.KeyA || keys.ArrowLeft ? 1 : 0) -
+    const keyboardSteering = (keys.KeyA || keys.ArrowLeft ? 1 : 0) -
       (keys.KeyD || keys.ArrowRight ? 1 : 0);
+    const steeringInput = state.touchVehicleSteering !== 0
+      ? state.touchVehicleSteering
+      : keyboardSteering;
     state.vehicleSteering = steeringInput;
     const speed = state.vehicleSpeed;
 
-    if (forwardInput > 0) {
+    if (state.touchBrake) {
+      state.vehicleSpeed = Math.sign(speed) * Math.max(0, Math.abs(speed) - 13 * dt);
+    } else if (forwardInput > 0) {
       state.vehicleSpeed = speed < 0
         ? Math.min(0, speed + 13 * dt)
         : Math.min(17, speed + 7.5 * dt);
@@ -1803,6 +1874,7 @@
     const fired = launcher.fireTube(tubeIndex, {
       fxRoot: scene,
       groundY: baseHeight,
+      groundHeightAt: terrainGroundHeightAt,
       maxFlightSeconds: 10,
       turnRate: 3.0,
       guidanceTarget: missile => outcome === 'hit' && target.alive && !target.dying
@@ -1994,7 +2066,10 @@
           ));
           zrkMission.reloadRequired = false;
         }
-        PVO.activeZRKLauncher.updateFX(dt, { groundY: baseHeight });
+        PVO.activeZRKLauncher.updateFX(dt, {
+          groundY: baseHeight,
+          groundHeightAt: terrainGroundHeightAt
+        });
         updateZRKTargeting(dt);
         updateZRKMissileImpacts();
         if (zrkMission.ammoOut && PVO.activeZRKLauncher.getActiveMissiles().length === 0) {

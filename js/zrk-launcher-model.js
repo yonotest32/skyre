@@ -1143,7 +1143,7 @@ window.PVO = window.PVO || {};
         vel: vel.clone(),
         angVel: angVel.clone(),
         age: 0,
-        maxAge: 9.0,
+        maxAge: 6.0,
         radius: 0.04,
         restitution: 0.42
       });
@@ -1192,7 +1192,7 @@ window.PVO = window.PVO || {};
           (Math.random() - 0.5) * 18
         ),
         age: 0,
-        maxAge: 14.0,
+        maxAge: 6.0,
         radius: 0.08,
         restitution: 0.36
       });
@@ -1242,7 +1242,7 @@ window.PVO = window.PVO || {};
             side * (12 + Math.random() * 10)
           ),
           age: 0,
-          maxAge: 14.0,
+          maxAge: 6.0,
           radius: 0.075,
           restitution: 0.34
         });
@@ -1312,6 +1312,9 @@ window.PVO = window.PVO || {};
     function updateFX(dt, fxOptions) {
       const clampedDt = Math.min(Math.max(dt || 0, 0), 0.05);
       const defaultGroundY = fxOptions && typeof fxOptions.groundY === 'number' ? fxOptions.groundY : 0;
+      const groundHeightAt = fxOptions && typeof fxOptions.groundHeightAt === 'function'
+        ? fxOptions.groundHeightAt
+        : null;
 
       tubes.forEach((t) => {
         if (t.recoil > 0) {
@@ -1345,7 +1348,9 @@ window.PVO = window.PVO || {};
       for (let i = ejectedBodies.length - 1; i >= 0; i--) {
         const b = ejectedBodies[i];
         b.age += clampedDt;
-        const gy = typeof b.groundY === 'number' ? b.groundY : defaultGroundY;
+        const gy = groundHeightAt
+          ? groundHeightAt(b.mesh.position.x, b.mesh.position.z)
+          : typeof b.groundY === 'number' ? b.groundY : defaultGroundY;
 
         b.vel.y -= 9.81 * clampedDt;
         b.vel.x *= Math.max(0, 1 - 0.12 * clampedDt);

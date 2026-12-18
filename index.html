@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <title>Sky Keeper — симулятор ПВО</title>
   
-  <meta name="app-build" content="20261218-1715">
+  <meta name="app-build" content="20261218-1733">
   <meta name="application-name" content="Sky Keeper">
   <meta name="theme-color" content="#0b1710">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -56,10 +56,10 @@
       }, 5 * 60 * 1000);
     })();
   </script>
-  <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=20261218-1715">
-  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=20261218-1715">
-  <link rel="manifest" href="manifest.json?v=20261218-1715">
-  <link rel="stylesheet" href="css/style.css?v=20261218-1715">
+  <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=20261218-1733">
+  <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=20261218-1733">
+  <link rel="manifest" href="manifest.json?v=20261218-1733">
+  <link rel="stylesheet" href="css/style.css?v=20261218-1733">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body class="auth-pending">
@@ -187,7 +187,7 @@
     </ul>
     <ul class="controls-touch">
       <li data-i18n="touchControls1">Свайп — прицел · удерживать «Огонь» — стрелять</li>
-      <li data-i18n="touchControls2">Стик — ходьба/езда · кнопка авто — сесть/выйти · E / F — турель · R — перезарядка</li>
+      <li data-i18n="touchControls2">Стик — ходьба · руль и педали — управление машиной · кнопка авто — сесть/выйти · E / F — турель · R — перезарядка</li>
       <li class="controls-zrk" data-i18n="zrkTouchControlsHint" hidden>Держите цель в квадрате прицела · нажмите «Пуск» · R — перезарядка.</li>
     </ul>
   </div>
@@ -200,7 +200,21 @@
     </button>
     <button id="touch-drive" class="touch-control touch-drive" type="button" aria-label="Сесть за руль пикапа" data-i18n-aria-label="touchDriveEnter" hidden>
       <i class="fa-solid fa-car-side" aria-hidden="true"></i>
+      <span data-i18n="touchDriveEnterShort">СЕСТЬ</span>
     </button>
+    <div id="touch-vehicle-controls" role="group" aria-label="Управление машиной" data-i18n-aria-label="touchVehicleControls" hidden>
+      <button id="touch-steering" class="touch-control touch-steering" type="button" aria-label="Руль" data-i18n-aria-label="touchSteering">
+        <i class="fa-solid fa-steering-wheel" aria-hidden="true"></i>
+      </button>
+      <button id="touch-brake" class="touch-control touch-pedal touch-brake" type="button" aria-label="Тормоз" data-i18n-aria-label="touchBrake">
+        <i class="fa-solid fa-down-long" aria-hidden="true"></i>
+        <span data-i18n="touchBrake">ТОРМОЗ</span>
+      </button>
+      <button id="touch-accelerate" class="touch-control touch-pedal touch-accelerate" type="button" aria-label="Газ" data-i18n-aria-label="touchAccelerate">
+        <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
+        <span data-i18n="touchAccelerate">ГАЗ</span>
+      </button>
+    </div>
     <button id="touch-reload" class="touch-control touch-reload" type="button" aria-label="Перезарядка" data-i18n-aria-label="touchReload">
       <i class="fa-solid fa-rotate" aria-hidden="true"></i>
     </button>
@@ -560,23 +574,23 @@
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="js/firebase-config.js?v=20261218-1715"></script>
-<script src="js/config.js?v=20261218-1715"></script>
-<script src="js/armament.js?v=20261218-1715"></script>
-<script src="js/quests.js?v=20261218-1715"></script>
-<script src="js/shop.js?v=20261218-1715"></script>
-<script src="js/textures.js?v=20261218-1715"></script>
-<script src="js/audio.js?v=20261218-1715"></script>
-<script src="js/world.js?v=20261218-1715"></script>
-<script src="js/machinegun-model.js?v=20261218-1715"></script>
-<script src="js/zrk-launcher-model.js?v=20261218-1715"></script>
-<script src="js/strela10-model.js?v=20261218-1715"></script>
-<script src="js/pickup-model1.js?v=20261218-1715"></script>
-<script src="js/pickup-model2.js?v=20261218-1715"></script>
-<script src="js/pickup-model3.js?v=20261218-1715"></script>
-<script src="js/entities.js?v=20261218-1715"></script>
-<script src="js/hud.js?v=20261218-1715"></script>
-<script src="js/main.js?v=20261218-1715"></script>
-<script src="js/auth.js?v=20261218-1715"></script>
+<script src="js/firebase-config.js?v=20261218-1733"></script>
+<script src="js/config.js?v=20261218-1733"></script>
+<script src="js/armament.js?v=20261218-1733"></script>
+<script src="js/quests.js?v=20261218-1733"></script>
+<script src="js/shop.js?v=20261218-1733"></script>
+<script src="js/textures.js?v=20261218-1733"></script>
+<script src="js/audio.js?v=20261218-1733"></script>
+<script src="js/world.js?v=20261218-1733"></script>
+<script src="js/machinegun-model.js?v=20261218-1733"></script>
+<script src="js/zrk-launcher-model.js?v=20261218-1733"></script>
+<script src="js/strela10-model.js?v=20261218-1733"></script>
+<script src="js/pickup-model1.js?v=20261218-1733"></script>
+<script src="js/pickup-model2.js?v=20261218-1733"></script>
+<script src="js/pickup-model3.js?v=20261218-1733"></script>
+<script src="js/entities.js?v=20261218-1733"></script>
+<script src="js/hud.js?v=20261218-1733"></script>
+<script src="js/main.js?v=20261218-1733"></script>
+<script src="js/auth.js?v=20261218-1733"></script>
 </body>
 </html>
