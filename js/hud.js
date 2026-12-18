@@ -586,6 +586,9 @@ window.PVO = window.PVO || {};
         const lockColor = [239, 75, 75].map((red, index) =>
           Math.round(red + ([113, 218, 112][index] - red) * lockRatio));
         zrkReticle.style.color = `rgb(${lockColor.join(',')})`;
+        zrkReticle.style.setProperty('--zrk-lock-angle', `${lockRatio * 360}deg`);
+        zrkReticle.classList.toggle('has-target', !!zrk.lockCandidate);
+        zrkReticle.classList.toggle('is-locked', !!zrk.lockedTarget);
         const lockLabel = zrk.ammoOut
           ? PVO.t('zrkAmmoOut')
           : zrk.reloadRemaining > 0

@@ -164,13 +164,19 @@
 
   const menuShowcaseVehicle = new THREE.Group();
   menuShowcaseScene.add(menuShowcaseVehicle);
+  function getMenuShowcaseVehicleId(vehicleId) {
+    return vehicleId === 'armored' || vehicleId === 'landtrek' || vehicleId === 'strela10'
+      ? vehicleId
+      : 'standard';
+  }
   const initialShowcaseVehicleId = PVO.profile.selectedVehicle || 'standard';
   const initialShowcaseWeaponId = PVO.getSelectedWeaponId ? PVO.getSelectedWeaponId() : 'machinegun';
   const initialMenuPickupModel = PVO.createMenuPickupPreview(initialShowcaseVehicleId, initialShowcaseWeaponId);
-  const initialModelId = initialShowcaseVehicleId === 'armored' || initialShowcaseVehicleId === 'landtrek'
-    ? initialShowcaseVehicleId
-    : 'standard';
+  const initialModelId = getMenuShowcaseVehicleId(initialShowcaseVehicleId);
+  initialMenuPickupModel.userData.previewVehicleId = initialModelId;
+  initialMenuPickupModel.userData.previewWeaponId = initialShowcaseWeaponId;
   menuShowcaseVehicle.add(initialMenuPickupModel);
+  menuShowcaseVehicle.userData.previewVehicleId = initialModelId;
   function isWithinObjectTree(object, root) {
     for (let current = object; current; current = current.parent) {
       if (current === root) return true;
@@ -245,23 +251,26 @@
 
   PVO.setMenuShowcaseVehicle = function (vehicleId, selectedWeaponId) {
     menuShowcaseCanvas.hidden = false;
-    const modelId = vehicleId === 'strela10'
-      ? 'strela10'
-      : vehicleId === 'armored'
-      ? 'armored'
-      : vehicleId === 'landtrek'
-        ? 'landtrek'
-        : 'standard';
+    const modelId = getMenuShowcaseVehicleId(vehicleId);
     const weaponId = selectedWeaponId || (PVO.getSelectedWeaponId ? PVO.getSelectedWeaponId() : 'machinegun');
     const cacheKey = `${modelId}:${weaponId}`;
     let model = menuPreviewModels.get(cacheKey);
+    if (model && (model.userData.previewVehicleId !== modelId ||
+        model.userData.previewWeaponId !== weaponId)) {
+      menuPreviewModels.delete(cacheKey);
+      model = null;
+    }
     if (!model) {
       model = PVO.createMenuPickupPreview(modelId, weaponId);
       simplifyMenuPreviewModel(model);
+      model.userData.previewVehicleId = modelId;
+      model.userData.previewWeaponId = weaponId;
       menuPreviewModels.set(cacheKey, model);
     }
     menuShowcaseVehicle.clear();
     menuShowcaseVehicle.add(model);
+    menuShowcaseVehicle.userData.previewVehicleId = modelId;
+    menuShowcaseCanvas.dataset.vehicleId = modelId;
     return model;
   };
 
@@ -345,6 +354,7 @@
   const particleLimit = PVO.isTouchDevice ? 120 : 260;
   const shockwaves = [];
   const impactSites = [];
+  const zrkCameraOrigin = new THREE.Vector3();
   const pickupFireLocalPos = new THREE.Vector3();
   let pickupFireRemaining = 0;
   let pickupFireTimer = 0;
@@ -356,18 +366,29 @@
     state.targetPitch = state.pitch;
   }
 
+  function getZRKCameraMount() {
+    const launcher = PVO.activeZRKLauncher;
+    return PVO.isZRKSelected() && launcher
+      ? launcher.cameraMount || launcher.sightGroup || null
+      : null;
+  }
+
+  function placeTurretCamera() {
+    const zrkSight = getZRKCameraMount();
+    const cameraMount = zrkSight || PVO.turretPitch;
+    if (camera.parent !== cameraMount) cameraMount.add(camera);
+    camera.position.copy(zrkSight
+      ? (PVO.activeVehicleId === 'strela10' ? zrkCameraOrigin : zrkCamLocalPos)
+      : turretCamLocalPos);
+    camera.rotation.set(0, 0, 0);
+  }
+
   function attachCameraToTurret() {
     if (!state.onTurret && PVO.pickupGroup) {
       state.yaw -= PVO.pickupGroup.rotation.y;
     }
-    const zrkSight = PVO.isZRKSelected() && PVO.activeZRKLauncher
-      ? PVO.activeZRKLauncher.sightGroup
-      : null;
-    const cameraMount = zrkSight || PVO.turretPitch;
-    if (camera.parent !== cameraMount) cameraMount.add(camera);
+    placeTurretCamera();
     syncAimTargets();
-    camera.position.copy(zrkSight ? zrkCamLocalPos : turretCamLocalPos);
-    camera.rotation.set(0, 0, 0);
     state.onTurret = true;
   }
   PVO.attachCameraToTurret = attachCameraToTurret;
@@ -1144,6 +1165,7 @@
     state.drivingPickup = false;
     state.vehicleSpeed = 0;
     state.vehicleSteering = 0;
+    resetPickupWheelSteering();
     PVO.clearTouchMovement();
     driveExitOffset.set(3.1, 0, 0.2).applyAxisAngle(worldUp, pickup.rotation.y);
     state.walkPos.set(
@@ -1198,6 +1220,7 @@
       state.drivingPickup = false;
       state.vehicleSpeed = 0;
       state.vehicleSteering = 0;
+      resetPickupWheelSteering();
       attachCameraToTurret();
     } else if (getDistanceToTurret() <= 5.2) {
       PVO.clearTouchMovement();
@@ -1215,8 +1238,8 @@
     state.touchVehicleSteering = 0;
     state.touchGas = false;
     state.touchBrake = false;
-    const steeringIcon = document.querySelector('#touch-steering i');
-    if (steeringIcon) steeringIcon.style.transform = 'rotate(0deg)';
+    const steeringWheel = document.querySelector('#touch-steering .steering-wheel-graphic');
+    if (steeringWheel) steeringWheel.style.transform = 'rotate(0deg)';
     document.querySelectorAll('#touch-vehicle-controls .touch-pedal')
       .forEach(button => button.classList.remove('is-pressed'));
   };
@@ -1361,7 +1384,7 @@
   });
 
   const touchSteering = document.getElementById('touch-steering');
-  const touchSteeringIcon = touchSteering.querySelector('i');
+  const touchSteeringWheel = touchSteering.querySelector('.steering-wheel-graphic');
   let steeringPointerId = null;
   let steeringStartX = 0;
   touchSteering.addEventListener('pointerdown', event => {
@@ -1376,14 +1399,14 @@
     const dragLimit = Math.max(36, touchSteering.clientWidth * 0.58);
     const steering = THREE.MathUtils.clamp((steeringStartX - event.clientX) / dragLimit, -1, 1);
     state.touchVehicleSteering = steering;
-    touchSteeringIcon.style.transform = `rotate(${-steering * 120}deg)`;
+    touchSteeringWheel.style.transform = `rotate(${-steering * 135}deg)`;
     event.preventDefault();
   });
   function releaseTouchSteering(event) {
     if (event.pointerId !== steeringPointerId) return;
     steeringPointerId = null;
     state.touchVehicleSteering = 0;
-    touchSteeringIcon.style.transform = 'rotate(0deg)';
+    touchSteeringWheel.style.transform = 'rotate(0deg)';
   }
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(eventName => {
     touchSteering.addEventListener(eventName, releaseTouchSteering);
@@ -1527,6 +1550,14 @@
   const zrkLeadPoint = new THREE.Vector3();
   const zrkZeroVelocity = new THREE.Vector3();
 
+  function resetPickupWheelSteering() {
+    const wheelGroups = PVO.activePickupModel && PVO.activePickupModel.wheelGroups;
+    if (!Array.isArray(wheelGroups)) return;
+    wheelGroups.forEach(wheel => {
+      wheel.rotation.y = wheel.userData.suspension.restSteeringY;
+    });
+  }
+
   function updatePickupDriving(dt) {
     const pickup = PVO.pickupGroup;
     const forwardInput = (state.touchGas || keys.KeyW || keys.ArrowUp ? 1 : 0) -
@@ -1560,6 +1591,18 @@
       pickup.rotation.y += yawDelta;
       state.yaw += yawDelta;
       state.targetYaw += yawDelta;
+    }
+
+    const wheelSteeringAlpha = 1 - Math.exp(-14 * dt);
+    const wheelGroups = PVO.activePickupModel && PVO.activePickupModel.wheelGroups;
+    if (Array.isArray(wheelGroups)) {
+      wheelGroups.forEach(wheel => {
+        const suspension = wheel.userData.suspension;
+        wheel.rotation.order = 'YXZ';
+        const targetSteering = suspension.restSteeringY +
+          (suspension.localZ < 0 ? steeringInput * 0.48 : 0);
+        wheel.rotation.y += (targetSteering - wheel.rotation.y) * wheelSteeringAlpha;
+      });
     }
 
     driveStartPosition.copy(pickup.position);
@@ -1712,7 +1755,6 @@
     camera.position.copy(driveCameraPosition);
     camera.rotation.order = 'YXZ';
     camera.lookAt(driveCameraLookAt);
-    camera.rotateZ(-state.vehicleSteering * Math.min(1, Math.abs(state.vehicleSpeed) / 12) * 0.045);
   }
 
   function segmentHitsSphere(p0, p1, center, radius, hitPoint) {
@@ -1971,13 +2013,7 @@
       PVO.turretPitch.rotation.x = PVO.activeVehicleId === 'strela10'
         ? -(state.pitch + shakeY)
         : state.pitch + shakeY;
-      const zrkSight = PVO.isZRKSelected() && PVO.activeZRKLauncher
-        ? PVO.activeZRKLauncher.sightGroup
-        : null;
-      const cameraMount = zrkSight || PVO.turretPitch;
-      if (camera.parent !== cameraMount) cameraMount.add(camera);
-      camera.position.copy(zrkSight ? zrkCamLocalPos : turretCamLocalPos);
-      camera.rotation.set(0, 0, 0);
+      placeTurretCamera();
     } else if (state.drivingPickup) {
       if (state.playing) updatePickupDriving(dt);
       updatePickupSuspension(dt);

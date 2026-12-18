@@ -905,6 +905,12 @@ window.PVO = window.PVO || {};
     sightGroup.rotation.y = Math.PI;
     turretPitch.add(sightGroup);
 
+    const cameraMount = new THREE.Group();
+    cameraMount.name = 'strela10_sight_camera_mount';
+    cameraMount.position.set(0, 0.44, 1.48);
+    cameraMount.rotation.y = Math.PI;
+    turretPitch.add(cameraMount);
+
     const missileTemplate = createMissileMesh();
     const tubes = [];
     const canisterPositions = [
@@ -1197,6 +1203,7 @@ window.PVO = window.PVO || {};
       muzzleLight,
       brassMat: materials.steel,
       sightGroup,
+      cameraMount,
       tubes,
       fireTube,
       getActiveMissiles: () => activeMissiles,

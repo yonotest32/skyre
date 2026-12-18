@@ -1301,7 +1301,13 @@ window.PVO = window.PVO || {};
         left
       );
       wheel.position.set(x, y, z);
-      wheel.userData.suspension = { localX: x, localZ: z, restY: y, radius: 0.43 };
+      wheel.userData.suspension = {
+        localX: x,
+        localZ: z,
+        restY: y,
+        restSteeringY: wheel.rotation.y,
+        radius: 0.43
+      };
       pickupGroup.add(wheel);
       wheelGroups.push(wheel);
 

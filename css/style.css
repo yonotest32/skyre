@@ -225,20 +225,76 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   position: absolute; z-index: 1; top: 50%; left: 50%;
   width: 64px; height: 64px; transform: translate(-50%, -50%);
   pointer-events: none; color: #ef4b4b; transition: color .08s linear;
+  --zrk-lock-angle: 0deg;
 }
 #zrk-reticle[hidden] { display: none; }
 .zrk-lock-label {
-  position: absolute; top: -31px; left: 50%; transform: translateX(-50%);
+  position: absolute; top: -42px; left: 50%; transform: translateX(-50%);
   color: currentColor; font: 700 11px var(--font-mono); letter-spacing: .08em;
   white-space: nowrap; text-shadow: 0 1px 5px #000;
 }
+.zrk-reticle-ring, .zrk-reticle-ticks {
+  position: absolute; top: 50%; left: 50%; border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.zrk-reticle-ring {
+  width: 132px; height: 132px;
+  background: conic-gradient(from -90deg, currentColor 0 var(--zrk-lock-angle),
+    rgba(220, 230, 220, .16) var(--zrk-lock-angle) 360deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  filter: drop-shadow(0 0 3px rgba(0, 0, 0, .85));
+}
+.zrk-reticle-ticks {
+  width: 116px; height: 116px;
+  background: repeating-conic-gradient(from -1deg, currentColor 0deg 1.2deg,
+    transparent 1.2deg 15deg);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  opacity: .78;
+}
 .zrk-reticle-square {
   position: absolute; top: 50%; left: 50%; width: 72px; height: 72px;
-  transform: translate(-50%, -50%); border: 3px solid currentColor;
+  transform: translate(-50%, -50%); border: 1px solid rgba(230, 238, 230, .42);
+  background:
+    linear-gradient(currentColor, currentColor) left top / 16px 2px no-repeat,
+    linear-gradient(currentColor, currentColor) left top / 2px 16px no-repeat,
+    linear-gradient(currentColor, currentColor) right top / 16px 2px no-repeat,
+    linear-gradient(currentColor, currentColor) right top / 2px 16px no-repeat,
+    linear-gradient(currentColor, currentColor) left bottom / 16px 2px no-repeat,
+    linear-gradient(currentColor, currentColor) left bottom / 2px 16px no-repeat,
+    linear-gradient(currentColor, currentColor) right bottom / 16px 2px no-repeat,
+    linear-gradient(currentColor, currentColor) right bottom / 2px 16px no-repeat;
   box-shadow: 0 0 5px rgba(0, 0, 0, .8);
 }
+.zrk-reticle-crosshair {
+  position: absolute; top: 50%; left: 50%; width: 1px; height: 1px;
+}
+.zrk-reticle-crosshair::before, .zrk-reticle-crosshair::after {
+  content: ""; position: absolute; background: currentColor;
+  box-shadow: 0 0 3px rgba(0, 0, 0, .9);
+}
+.zrk-reticle-crosshair::before {
+  top: -20px; left: -18px; width: 37px; height: 1px;
+}
+.zrk-reticle-crosshair::after {
+  top: -18px; left: 0; width: 1px; height: 37px;
+}
+.zrk-reticle-center {
+  position: absolute; top: 50%; left: 50%; width: 9px; height: 9px;
+  transform: translate(-50%, -50%); border: 1px solid currentColor;
+  border-radius: 50%; background: rgba(8, 12, 10, .45);
+  box-shadow: 0 0 4px rgba(0, 0, 0, .9);
+}
+.zrk-reticle-center::after {
+  content: ""; position: absolute; top: 50%; left: 50%; width: 2px; height: 2px;
+  transform: translate(-50%, -50%); border-radius: 50%; background: currentColor;
+}
+#zrk-reticle.is-locked .zrk-reticle-center {
+  box-shadow: 0 0 8px currentColor;
+}
 .zrk-target-distance {
-  position: absolute; top: calc(50% + 47px); left: 50%; transform: translateX(-50%);
+  position: absolute; top: calc(50% + 72px); left: 50%; transform: translateX(-50%);
   color: currentColor; font: 700 11px var(--font-mono);
   white-space: nowrap; text-shadow: 0 1px 5px #000;
 }
@@ -1447,25 +1503,73 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   .touch-zoom[aria-pressed="true"] { border-color: var(--accent-sand); color: var(--accent-sand); background: rgba(74, 58, 26, .72); }
   .touch-interact { left: calc(50% - 62px); bottom: 12px; width: 52px; height: 52px; border-radius: 50%; font-size: 18px; }
   .touch-interact[hidden] { display: none !important; }
-  .touch-drive { left: calc(50% + 2px); bottom: 12px; width: 92px; height: 52px; display: flex; flex-direction: row; gap: 7px; border-radius: 8px; font-size: 16px; }
-  .touch-drive span { font-size: 9px; font-weight: 700; }
-  .touch-drive.is-exit { border-color: rgba(196, 69, 61, .65); color: #f0c4bd; }
+  .touch-drive {
+    left: 50%; bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    width: 84px; height: 42px; display: flex; flex-direction: row; gap: 5px;
+    transform: translateX(-50%); border-radius: 8px; font-size: 14px;
+    border-color: rgba(108, 157, 111, .6);
+    background: linear-gradient(145deg, rgba(47, 66, 49, .96), rgba(22, 32, 24, .96));
+  }
+  .touch-drive span { font-size: 8px; font-weight: 700; letter-spacing: .04em; }
+  .touch-drive.is-exit {
+    border-color: rgba(196, 69, 61, .72); color: #f0c4bd;
+    background: linear-gradient(145deg, rgba(92, 48, 43, .96), rgba(43, 26, 24, .96));
+  }
   .touch-steering {
-    left: 10px; bottom: 8px; width: 124px; height: 124px;
-    border-radius: 50%; border-color: rgba(230, 227, 218, .42);
-    background: rgba(20, 22, 21, .68); font-size: 58px;
+    left: max(8px, env(safe-area-inset-left, 0px));
+    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    width: clamp(82px, 24vh, 96px); height: clamp(82px, 24vh, 96px);
+    padding: 0; overflow: hidden; border-radius: 50%;
+    border-color: rgba(210, 220, 205, .42);
+    background: radial-gradient(circle at 38% 30%, rgba(80, 90, 78, .96), rgba(27, 32, 28, .98) 66%);
+    box-shadow: inset 0 2px 4px rgba(255, 255, 255, .12),
+      inset 0 -4px 8px rgba(0, 0, 0, .62), 0 3px 9px rgba(0, 0, 0, .5);
   }
-  .touch-steering i { pointer-events: none; transition: transform .08s ease-out; }
+  .touch-steering::after {
+    content: ""; position: absolute; inset: 5px; border: 1px solid rgba(225, 232, 220, .16);
+    border-radius: 50%; pointer-events: none;
+  }
+  .steering-wheel-graphic {
+    width: 76%; height: 76%; overflow: visible; pointer-events: none;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .8));
+    transition: transform .1s ease-out;
+  }
+  .steering-wheel-rim {
+    fill: none; stroke: #d3dbcf; stroke-width: 9; stroke-linecap: round;
+  }
+  .steering-wheel-spokes {
+    fill: none; stroke: #9da997; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .steering-wheel-grip {
+    fill: none; stroke: #657160; stroke-width: 4; stroke-linecap: round;
+  }
+  .steering-wheel-hub {
+    fill: #55604f; stroke: #c3ccbd; stroke-width: 2;
+  }
   .touch-pedal {
-    bottom: 8px; width: 68px; height: 84px; gap: 8px;
-    border-radius: 14px; font-size: 20px;
+    bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    width: 54px; height: clamp(60px, 19vh, 70px); gap: 5px; overflow: hidden;
+    border-radius: 11px; font-size: 15px;
+    background: linear-gradient(145deg, rgba(53, 58, 52, .97), rgba(22, 25, 22, .98));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .13),
+      inset 0 -3px 0 rgba(0, 0, 0, .5), 0 2px 7px rgba(0, 0, 0, .45);
   }
-  .touch-pedal span { font-size: 9px; font-weight: 700; }
-  .touch-brake { right: 92px; border-color: rgba(196, 69, 61, .65); }
-  .touch-accelerate { right: 12px; border-color: rgba(108, 157, 111, .7); }
+  .touch-pedal::before {
+    content: ""; position: absolute; top: 6px; left: 7px; right: 7px; height: 27px;
+    border-radius: 4px;
+    background: repeating-linear-gradient(180deg, rgba(218, 225, 214, .18) 0 2px,
+      transparent 2px 6px);
+    box-shadow: inset 0 0 4px rgba(0, 0, 0, .5); pointer-events: none;
+  }
+  .touch-pedal i { z-index: 1; margin-top: 1px; }
+  .touch-pedal span {
+    z-index: 1; font-size: 8px; font-weight: 700; letter-spacing: .02em;
+  }
+  .touch-brake { right: 72px; border-color: rgba(196, 93, 79, .68); }
+  .touch-accelerate { right: max(8px, env(safe-area-inset-right, 0px)); border-color: rgba(108, 157, 111, .7); }
   .touch-pedal.is-pressed { transform: translateY(3px); filter: brightness(1.25); }
-  .touch-brake.is-pressed { background: rgba(122, 39, 35, .88); }
-  .touch-accelerate.is-pressed { background: rgba(39, 91, 48, .88); }
+  .touch-brake.is-pressed { background: linear-gradient(145deg, rgba(122, 54, 46, .96), rgba(58, 29, 27, .98)); }
+  .touch-accelerate.is-pressed { background: linear-gradient(145deg, rgba(50, 103, 56, .96), rgba(25, 51, 30, .98)); }
   #touch-controls .touch-control[hidden] { display: none !important; }
   .touch-pause { top: 82px; right: 10px; width: 44px; height: 44px; border-radius: 6px; font-size: 15px; }
 }
@@ -1499,9 +1603,11 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   .garage-layout { grid-template-columns: minmax(0, 1.2fr) minmax(280px, .8fr); gap: 18px; }
   .garage-details { padding-top: 72px; padding-bottom: 18px; }
   #zrk-reticle { width: 76px; height: 76px; }
-  .zrk-lock-label { top: -27px; font-size: 10px; }
+  .zrk-reticle-ring { width: 104px; height: 104px; }
+  .zrk-reticle-ticks { width: 92px; height: 92px; }
+  .zrk-lock-label { top: -30px; font-size: 10px; }
   .zrk-reticle-square { width: 56px; height: 56px; border-width: 2.5px; }
-  .zrk-target-distance { top: calc(50% + 37px); font-size: 10px; }
+  .zrk-target-distance { top: calc(50% + 57px); font-size: 10px; }
   .zrk-ammo-count { right: 12px; bottom: 90px; min-width: 96px; padding: 6px 8px; }
   .zrk-ammo-label { font-size: 9px; }
   .zrk-ammo-count strong { font-size: 17px; }

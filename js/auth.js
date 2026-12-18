@@ -919,7 +919,11 @@ window.PVO = window.PVO || {};
       }
       if (PVO.sound) PVO.sound.stopAll();
       if (PVO.endMission && PVO.state && PVO.state.missionStarted) PVO.endMission();
-      if (PVO.flushProfileSave) await PVO.flushProfileSave();
+      if (PVO.flushProfileSave) {
+        PVO.flushProfileSave().catch(error => {
+          console.error('Could not finish saving the profile before sign-out:', error);
+        });
+      }
       if (isNativeApp()) {
         const FirebaseAuthentication = getNativeFirebaseAuthentication();
         if (FirebaseAuthentication) {
