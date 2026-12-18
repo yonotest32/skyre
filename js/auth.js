@@ -27,6 +27,8 @@ window.PVO = window.PVO || {};
   const garageVipError = document.getElementById('garage-vip-error');
   const paymentOverlay = document.getElementById('payment-overlay');
   const paymentCancel = document.getElementById('payment-cancel');
+  const paymentWarning = document.getElementById('payment-warning');
+  const paymentWarningOk = document.getElementById('payment-warning-ok');
   const vipPurchaseNotice = document.getElementById('vip-purchase-notice');
 
   let auth = null;
@@ -57,6 +59,8 @@ window.PVO = window.PVO || {};
   let awaitingVipPayment = false;
   let payWindow = null;
   let vipNoticeTimer = null;
+  let vipWarningTimer = null;
+  let vipWarningCountdown = null;
   const PROFILE_PENDING_KEY_PREFIX = 'pvo_profile_pending_v1:';
   const PROFILE_SYNCED_KEY_PREFIX = 'pvo_profile_synced_v1:';
   const BACKGROUND_SAVE_INTERVAL_MS = 30000;
@@ -154,6 +158,46 @@ window.PVO = window.PVO || {};
     paymentOverlay.hidden = true;
   }
 
+  function closePaymentWarning() {
+    if (vipWarningCountdown) window.clearInterval(vipWarningCountdown);
+    vipWarningCountdown = null;
+    paymentWarning.hidden = true;
+  }
+
+  function openPaymentWarning(payUrl) {
+    closePaymentWarning();
+    paymentWarning.dataset.payUrl = payUrl;
+    paymentWarning.hidden = false;
+    paymentWarningOk.disabled = true;
+    let seconds = 3;
+    paymentWarningOk.textContent = `${translate('vipWarningOk')} (${seconds})`;
+    vipWarningCountdown = window.setInterval(() => {
+      seconds -= 1;
+      if (seconds > 0) {
+        paymentWarningOk.textContent = `${translate('vipWarningOk')} (${seconds})`;
+        return;
+      }
+      window.clearInterval(vipWarningCountdown);
+      vipWarningCountdown = null;
+      paymentWarningOk.disabled = false;
+      paymentWarningOk.textContent = translate('vipWarningOk');
+    }, 1000);
+  }
+
+  function startVipPayment() {
+    const payUrl = paymentWarning.dataset.payUrl;
+    closePaymentWarning();
+    if (!payUrl) return;
+    payWindow = window.open(payUrl, '_blank');
+    if (!payWindow) {
+      showVipNotice(translate('vipPopupBlocked'));
+      return;
+    }
+    awaitingVipPayment = true;
+    paymentOverlay.hidden = false;
+    scheduleVipStatusPoll();
+  }
+
   function updateVipUI() {
     PVO.isVip = isVip;
     PVO.vipStatusReady = vipStatusReady;
@@ -224,7 +268,8 @@ window.PVO = window.PVO || {};
       return initialStatus;
     }
 
-    const vipRef = database.ref(`users/${user.uid}/isVip`);
+    const vipUid = String(user.uid).toLowerCase();
+    const vipRef = database.ref(`users/${vipUid}/isVip`);
     const onValue = snapshot => {
       if (!auth || !auth.currentUser || auth.currentUser.uid !== user.uid) return;
       const hadVipSnapshot = vipStatusReady;
@@ -256,15 +301,13 @@ window.PVO = window.PVO || {};
       console.error('Could not listen for the Sky Keeper VIP status:', error);
       settleInitialStatus(false);
       const paymentWasPending = awaitingVipPayment;
-      vipStatusReady = false;
+      vipStatusReady = true;
+      isVip = false;
       garageVipError.textContent = translate('vipStatusError');
       garageVipError.hidden = false;
       updateVipUI();
-      stopVipListener();
       if (paymentWasPending) {
-        closePaymentWindow();
-        closePaymentOverlay();
-        showVipNotice(translate('vipStatusError'));
+        console.warn('Waiting for VIP status; Realtime Database read access is denied.');
       }
     };
 
@@ -290,17 +333,16 @@ window.PVO = window.PVO || {};
       return;
     }
 
-    const payUrl = `https://send.monobank.ua/jar/2jUS4X2M9k?a=${PVO.VIP_PRICE_UAH}&t=${encodeURIComponent(user.uid)}`;
-    payWindow = window.open(payUrl, '_blank');
-    if (!payWindow) {
-      showVipNotice(translate('vipPopupBlocked'));
-      return;
-    }
-    awaitingVipPayment = true;
-    paymentOverlay.hidden = false;
-    scheduleVipStatusPoll();
+    const vipUid = String(user.uid).toLowerCase();
+    const payUrl = `https://send.monobank.ua/jar/2jUS4X2M9k?a=${PVO.VIP_PRICE_UAH}&t=${encodeURIComponent(vipUid)}`;
+    openPaymentWarning(payUrl);
   }
   PVO.purchaseVip = purchaseVip;
+
+  paymentWarningOk.addEventListener('click', () => {
+    if (paymentWarningOk.disabled) return;
+    startVipPayment();
+  });
 
   paymentCancel.addEventListener('click', () => {
     closePaymentWindow();
@@ -811,6 +853,7 @@ window.PVO = window.PVO || {};
       updateVipUI();
       closePaymentWindow();
       closePaymentOverlay();
+      closePaymentWarning();
       clearProfileSaveTimers();
       profileDoc = null;
       profilePendingKey = null;

@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <title>Sky Keeper — симулятор ПВО</title>
   
-  <meta name="app-build" content="20261218-1945">
+  <meta name="app-build" content="20261218-2115">
   <meta name="application-name" content="Sky Keeper">
   <meta name="theme-color" content="#0b1710">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -59,7 +59,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=20261218-1841">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=20261218-1841">
   <link rel="manifest" href="manifest.json?v=20261218-1841">
-  <link rel="stylesheet" href="css/style.css?v=20261218-1937">
+  <link rel="stylesheet" href="css/style.css?v=20261218-2115">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body class="auth-pending">
@@ -533,10 +533,19 @@
   </div>
 </div>
 
+<div id="payment-warning" class="payment-warning" role="dialog" aria-modal="true" aria-labelledby="payment-warning-title" hidden>
+  <div class="payment-warning-card">
+    <i class="fa-solid fa-circle-exclamation payment-warning-icon" aria-hidden="true"></i>
+    <h2 id="payment-warning-title" data-i18n="vipWarningTitle">Важно перед оплатой!</h2>
+    <p data-i18n="vipWarningText">Сумма и комментарий уже заполнены автоматически для выдачи вашей награды. Ничего в них не меняйте и не удаляйте, иначе оплата не привяжется к аккаунту. Просто оплатите.</p>
+    <button id="payment-warning-ok" class="payment-warning-ok" type="button" data-i18n="vipWarningOk" disabled>ОК</button>
+  </div>
+</div>
+
 <div id="payment-overlay" class="payment-overlay" role="dialog" aria-modal="true" aria-labelledby="payment-waiting-title" hidden>
   <div class="payment-waiting-card">
-    <i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>
-    <h2 id="payment-waiting-title" data-i18n="vipWaiting">Ожидаем оплату 10 грн...</h2>
+    <span class="payment-loading-spinner" aria-hidden="true"></span>
+    <h2 id="payment-waiting-title" data-i18n="vipWaiting">Подождите еще немного...</h2>
     <button id="payment-cancel" class="menu-btn secondary" type="button" data-i18n="vipCancel">Отмена</button>
   </div>
 </div>
@@ -573,13 +582,14 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="js/firebase-config.js?v=20261218-1841"></script>
-<script src="js/config.js?v=20261218-1923"></script>
+<script src="js/config.js?v=20261218-2115"></script>
 <script src="js/armament.js?v=20261218-1923"></script>
 <script src="js/quests.js?v=20261218-1945"></script>
 <script src="js/shop.js?v=20261218-1937"></script>
 <script src="js/textures.js?v=20261218-1841"></script>
 <script src="js/audio.js?v=20261218-1945"></script>
 <script src="js/world.js?v=20261218-1841"></script>
+<script src="js/daynight.js?v=20261218-2010"></script>
 <script src="js/machinegun-model.js?v=20261218-1841"></script>
 <script src="js/zrk-launcher-model.js?v=20261218-1841"></script>
 <script src="js/strela10-model.js?v=20261218-1841"></script>
@@ -589,6 +599,6 @@
 <script src="js/entities.js?v=20261218-1841"></script>
 <script src="js/hud.js?v=20261218-1937"></script>
 <script src="js/main.js?v=20261218-1841"></script>
-<script src="js/auth.js?v=20261218-1945"></script>
+<script src="js/auth.js?v=20261218-2115"></script>
 </body>
 </html>
