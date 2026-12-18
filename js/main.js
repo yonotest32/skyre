@@ -350,10 +350,16 @@
   const casings = [];
   const debrisPieces = [];
   const particles = [];
-  const particlePool = [];
-  const particleLimit = PVO.isTouchDevice ? 120 : 260;
+  const spritePool = [];
+  const sparkPool = [];
+  const particleLimit = PVO.isTouchDevice ? 130 : 260;
+  const flashEffects = [];
+  const flashPool = [];
   const shockwaves = [];
+  const shockwavePool = [];
+  const explosionLights = [];
   const impactSites = [];
+  const EXPLOSION_SIZE_MULTIPLIER = 3.5;
   const zrkCameraOrigin = new THREE.Vector3();
   const pickupFireLocalPos = new THREE.Vector3();
   let pickupFireRemaining = 0;
@@ -455,9 +461,200 @@
     new THREE.MeshStandardMaterial({ color: 0x282b2a, roughness: 0.78, metalness: 0.36 }),
     new THREE.MeshStandardMaterial({ color: 0x645c4e, roughness: 0.88, metalness: 0.28 })
   ];
-  const particleGeo = new THREE.DodecahedronGeometry(0.5, 0);
-  const sparkGeo = new THREE.BoxGeometry(0.12, 0.12, 0.45);
-  const ringGeo = new THREE.RingGeometry(0.8, 1.15, 24);
+  function createSeededRand(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (Math.imul(1664525, s) + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  function finalizeFxTexture(texCanvas) {
+    const tex = new THREE.CanvasTexture(texCanvas);
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function createCloudFxTexture(size, seed, isFire) {
+    const texCanvas = document.createElement('canvas');
+    texCanvas.width = size;
+    texCanvas.height = size;
+    const ctx = texCanvas.getContext('2d');
+    const rand = createSeededRand(seed);
+    const half = size * 0.5;
+    const lobeCount = isFire ? 24 : 28;
+
+    for (let i = 0; i < lobeCount; i++) {
+      const angle = rand() * Math.PI * 2;
+      const dist = Math.pow(rand(), isFire ? 0.75 : 0.65) * size * (isFire ? 0.23 : 0.25);
+      const cx = half + Math.cos(angle) * dist;
+      const cy = half + Math.sin(angle) * dist;
+      const radius = size * (isFire ? 0.14 + rand() * 0.16 : 0.16 + rand() * 0.18);
+      const shade = isFire
+        ? Math.round(215 + rand() * 40)
+        : Math.round(165 + (1 - cy / size) * 58 + (rand() - 0.5) * 32);
+      const alpha = isFire ? 0.19 + rand() * 0.16 : 0.14 + rand() * 0.13;
+      const grad = ctx.createRadialGradient(cx, cy, radius * 0.08, cx, cy, radius);
+      grad.addColorStop(0, `rgba(${shade},${shade},${shade},${alpha.toFixed(3)})`);
+      grad.addColorStop(0.55, `rgba(${Math.round(shade * 0.84)},${Math.round(shade * 0.84)},${Math.round(shade * 0.84)},${(alpha * 0.55).toFixed(3)})`);
+      grad.addColorStop(1, `rgba(${Math.round(shade * 0.65)},${Math.round(shade * 0.65)},${Math.round(shade * 0.65)},0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    if (isFire) {
+      const coreGrad = ctx.createRadialGradient(half, half, 0, half, half, size * 0.34);
+      coreGrad.addColorStop(0, 'rgba(255,255,255,0.92)');
+      coreGrad.addColorStop(0.35, 'rgba(255,245,230,0.58)');
+      coreGrad.addColorStop(0.72, 'rgba(220,200,185,0.18)');
+      coreGrad.addColorStop(1, 'rgba(180,160,150,0)');
+      ctx.fillStyle = coreGrad;
+      ctx.fillRect(0, 0, size, size);
+    }
+
+    ctx.globalCompositeOperation = 'destination-in';
+    const maskGrad = ctx.createRadialGradient(half, half, size * 0.1, half, half, half);
+    maskGrad.addColorStop(0, 'rgba(255,255,255,1)');
+    maskGrad.addColorStop(0.68, 'rgba(255,255,255,0.88)');
+    maskGrad.addColorStop(0.92, 'rgba(255,255,255,0.18)');
+    maskGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = maskGrad;
+    ctx.fillRect(0, 0, size, size);
+    ctx.globalCompositeOperation = 'source-over';
+    return finalizeFxTexture(texCanvas);
+  }
+
+  function createFlashFxTexture(size) {
+    const texCanvas = document.createElement('canvas');
+    texCanvas.width = size;
+    texCanvas.height = size;
+    const ctx = texCanvas.getContext('2d');
+    const half = size * 0.5;
+
+    const haloGrad = ctx.createRadialGradient(half, half, 0, half, half, half);
+    haloGrad.addColorStop(0, 'rgba(255,255,255,1)');
+    haloGrad.addColorStop(0.11, 'rgba(255,252,240,0.96)');
+    haloGrad.addColorStop(0.24, 'rgba(255,236,204,0.56)');
+    haloGrad.addColorStop(0.46, 'rgba(255,198,142,0.18)');
+    haloGrad.addColorStop(0.75, 'rgba(255,155,90,0.04)');
+    haloGrad.addColorStop(1, 'rgba(255,120,60,0)');
+    ctx.fillStyle = haloGrad;
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.save();
+    ctx.translate(half, half);
+    ctx.scale(1, 0.14);
+    const flareGrad = ctx.createRadialGradient(0, 0, 0, 0, 0, half * 0.96);
+    flareGrad.addColorStop(0, 'rgba(255,255,255,0.42)');
+    flareGrad.addColorStop(0.35, 'rgba(255,235,205,0.16)');
+    flareGrad.addColorStop(1, 'rgba(255,200,150,0)');
+    ctx.fillStyle = flareGrad;
+    ctx.beginPath();
+    ctx.arc(0, 0, half * 0.96, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    return finalizeFxTexture(texCanvas);
+  }
+
+  function createShockwaveFxTexture(size) {
+    const texCanvas = document.createElement('canvas');
+    texCanvas.width = size;
+    texCanvas.height = size;
+    const ctx = texCanvas.getContext('2d');
+    const half = size * 0.5;
+    const grad = ctx.createRadialGradient(half, half, size * 0.28, half, half, half);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.54, 'rgba(255,255,255,0.05)');
+    grad.addColorStop(0.74, 'rgba(255,255,255,0.28)');
+    grad.addColorStop(0.86, 'rgba(255,255,255,0.88)');
+    grad.addColorStop(0.93, 'rgba(255,255,255,0.34)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    return finalizeFxTexture(texCanvas);
+  }
+
+  function createSparkStreakTexture() {
+    const texCanvas = document.createElement('canvas');
+    texCanvas.width = 64;
+    texCanvas.height = 16;
+    const ctx = texCanvas.getContext('2d');
+    const hGrad = ctx.createLinearGradient(0, 0, 64, 0);
+    hGrad.addColorStop(0, 'rgba(255,140,40,0)');
+    hGrad.addColorStop(0.45, 'rgba(255,200,110,0.45)');
+    hGrad.addColorStop(0.82, 'rgba(255,245,215,0.95)');
+    hGrad.addColorStop(0.94, 'rgba(255,255,255,1)');
+    hGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = hGrad;
+    ctx.fillRect(0, 0, 64, 16);
+
+    ctx.globalCompositeOperation = 'destination-in';
+    const vGrad = ctx.createLinearGradient(0, 0, 0, 16);
+    vGrad.addColorStop(0, 'rgba(255,255,255,0)');
+    vGrad.addColorStop(0.32, 'rgba(255,255,255,0.75)');
+    vGrad.addColorStop(0.5, 'rgba(255,255,255,1)');
+    vGrad.addColorStop(0.68, 'rgba(255,255,255,0.75)');
+    vGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = vGrad;
+    ctx.fillRect(0, 0, 64, 16);
+    ctx.globalCompositeOperation = 'source-over';
+    return finalizeFxTexture(texCanvas);
+  }
+
+  function createCrossedStreakGeometry() {
+    const geo = new THREE.BufferGeometry();
+    const positions = new Float32Array([
+      -0.5, 0, -0.5,   0.5, 0, -0.5,   0.5, 0,  0.5,
+      -0.5, 0, -0.5,   0.5, 0,  0.5,  -0.5, 0,  0.5,
+       0, -0.5, -0.5,  0,  0.5, -0.5,  0,  0.5,  0.5,
+       0, -0.5, -0.5,  0,  0.5,  0.5,  0, -0.5,  0.5
+    ]);
+    const uvs = new Float32Array([
+      0, 0,  0, 1,  1, 1,
+      0, 0,  1, 1,  1, 0,
+      0, 0,  0, 1,  1, 1,
+      0, 0,  1, 1,  1, 0
+    ]);
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    return geo;
+  }
+
+  const explosionSmokeTex = createCloudFxTexture(128, 1337, false);
+  const explosionFireTex = createCloudFxTexture(128, 7331, true);
+  const explosionFlashTex = createFlashFxTexture(128);
+  const explosionShockwaveTex = createShockwaveFxTexture(128);
+  const sparkStreakTex = createSparkStreakTexture();
+  const sparkStreakGeo = createCrossedStreakGeometry();
+  const shockwaveGeo = new THREE.PlaneGeometry(1, 1);
+
+  const fxLightCount = PVO.isTouchDevice ? 1 : 2;
+  for (let i = 0; i < fxLightCount; i++) {
+    const light = new THREE.PointLight(0xfff1d0, 0, 175 * EXPLOSION_SIZE_MULTIPLIER, 1.65);
+    light.position.set(0, -500, 0);
+    scene.add(light);
+    explosionLights.push({ light, life: 0, maxLife: 0.42, peak: 0, phase: 0 });
+  }
+
+  const fxColorWhiteHot = new THREE.Color(0xfff7dd);
+  const fxColorGoldHot = new THREE.Color(0xffc75f);
+  const fxColorFireOrange = new THREE.Color(0xff6b14);
+  const fxColorDeepEmber = new THREE.Color(0x8c1e06);
+  const fxColorSootDark = new THREE.Color(0x1b1816);
+  const fxColorLightWarm = new THREE.Color(0xff9233);
+  const fxColorLightRed = new THREE.Color(0xb82808);
+  const tmpExplosionCam = new THREE.Vector3();
+  const tmpExplosionPos = new THREE.Vector3();
+  const tmpExplosionVel = new THREE.Vector3();
+  const tmpSparkLook = new THREE.Vector3();
+
   const impactCraterMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
@@ -466,69 +663,452 @@
     side: THREE.DoubleSide
   });
 
-  function spawnParticle(pos, vel, color, size, life, gravity = -3.5, isSmoke = false, opacity) {
-    if (particles.length >= particleLimit) return;
-    let particle = particlePool.pop();
+  function recycleParticleAt(index) {
+    const p = particles[index];
+    p.mesh.visible = false;
+    if (p.isSpark) sparkPool.push(p);
+    else spritePool.push(p);
+    particles.splice(index, 1);
+  }
+
+  function isWarmFireHex(hex) {
+    const r = (hex >> 16) & 255;
+    const g = (hex >> 8) & 255;
+    const b = hex & 255;
+    return r > 205 && g > 75 && b < 135;
+  }
+
+  function spawnParticle(pos, vel, color, size, life, gravity = -3.5, isSmoke = false, opacity, options) {
+    if (particles.length >= particleLimit) {
+      if (options && options.priority) {
+        let victim = -1;
+        for (let i = 0; i < particles.length; i++) {
+          if (!particles[i].priority) {
+            victim = i;
+            break;
+          }
+        }
+        recycleParticleAt(victim >= 0 ? victim : 0);
+      } else {
+        return;
+      }
+    }
+
+    const kind = (options && options.kind) ||
+      (!isSmoke && vel.lengthSq() > 25 ? 'spark' : (isSmoke && !isWarmFireHex(color) ? 'smoke' : 'fire'));
+    const isSpark = kind === 'spark';
+    let particle = isSpark ? sparkPool.pop() : spritePool.pop();
+
     if (!particle) {
-      const material = new THREE.MeshBasicMaterial({
-        transparent: true, depthWrite: false
-      });
-      particle = {
-        mesh: new THREE.Mesh(particleGeo, material),
-        vel: new THREE.Vector3()
-      };
+      if (isSpark) {
+        const material = new THREE.MeshBasicMaterial({
+          map: sparkStreakTex,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide
+        });
+        particle = {
+          mesh: new THREE.Mesh(sparkStreakGeo, material),
+          vel: new THREE.Vector3(),
+          isSpark: true
+        };
+      } else {
+        const material = new THREE.SpriteMaterial({
+          map: explosionSmokeTex,
+          transparent: true,
+          depthWrite: false
+        });
+        particle = {
+          mesh: new THREE.Sprite(material),
+          vel: new THREE.Vector3(),
+          isSpark: false
+        };
+      }
       scene.add(particle.mesh);
     }
-    particle.mesh.geometry = isSmoke ? particleGeo : sparkGeo;
-    particle.mesh.material.color.setHex(color);
-    particle.opacity = opacity === undefined ? (isSmoke ? 0.68 : 0.95) : opacity;
-    particle.mesh.material.opacity = particle.opacity;
-    particle.mesh.position.copy(pos);
-    particle.mesh.scale.setScalar(size);
-    particle.mesh.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-    particle.mesh.visible = true;
+
+    const mat = particle.mesh.material;
     particle.vel.copy(vel);
     particle.life = life;
     particle.maxLife = life;
     particle.gravity = gravity;
     particle.isSmoke = isSmoke;
+    particle.kind = kind;
     particle.size = size;
+    particle.priority = !!(options && options.priority);
+    particle.drag = options && options.drag !== undefined
+      ? options.drag
+      : (isSpark ? 1.5 : (kind === 'fire' ? 2.2 : 1.1));
+    particle.growth = options && options.growth !== undefined
+      ? options.growth
+      : (kind === 'smoke' ? 1.85 : (kind === 'fire' ? 1.1 : 0));
+    particle.fadeIn = options && options.fadeIn !== undefined
+      ? options.fadeIn
+      : (kind === 'smoke' ? 0.1 : 0.03);
+    particle.fadePower = options && options.fadePower !== undefined
+      ? options.fadePower
+      : (kind === 'smoke' ? 1.35 : 1.55);
+    particle.rotSpeed = options && options.rotSpeed !== undefined
+      ? options.rotSpeed
+      : (Math.random() - 0.5) * (kind === 'smoke' ? 0.85 : 1.8);
+    particle.windX = options && options.windX !== undefined ? options.windX : 0;
+    particle.windZ = options && options.windZ !== undefined ? options.windZ : 0;
+    particle.colorMode = (options && options.colorMode) ||
+      (isSpark ? 'spark' : (kind === 'fire' && options && options.priority ? 'fireBody' : 'static'));
+    particle.opacity = opacity === undefined
+      ? (isSpark ? 0.96 : (kind === 'fire' ? 0.84 : 0.64))
+      : opacity;
+
+    mat.color.setHex(color);
+    mat.opacity = particle.fadeIn > 0 ? 0 : particle.opacity;
+    particle.mesh.position.copy(pos);
+
+    if (isSpark) {
+      const speed = vel.length();
+      particle.mesh.scale.set(
+        size * 0.22,
+        size * 0.22,
+        Math.max(0.38, speed * 0.052 * Math.max(0.6, size))
+      );
+      tmpSparkLook.copy(pos).add(vel);
+      particle.mesh.lookAt(tmpSparkLook);
+    } else {
+      const targetMap = kind === 'fire' ? explosionFireTex : explosionSmokeTex;
+      if (mat.map !== targetMap) mat.map = targetMap;
+      const targetBlending = (options && options.additive) || (kind === 'fire' && !isSmoke)
+        ? THREE.AdditiveBlending
+        : THREE.NormalBlending;
+      if (mat.blending !== targetBlending) {
+        mat.blending = targetBlending;
+        mat.needsUpdate = true;
+      }
+      mat.rotation = Math.random() * Math.PI * 2;
+      const baseScale = size * (kind === 'smoke' ? 1.45 : 1.35);
+      particle.baseScale = baseScale;
+      particle.mesh.scale.set(baseScale, baseScale, 1);
+    }
+
+    particle.mesh.visible = true;
     particles.push(particle);
   }
 
+  function spawnFlashSprite(pos, color, startScale, endScale, life, opacity, map, delay = 0) {
+    let fx = flashPool.pop();
+    if (!fx) {
+      const material = new THREE.SpriteMaterial({
+        map: explosionFlashTex,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      fx = { mesh: new THREE.Sprite(material) };
+      scene.add(fx.mesh);
+    }
+    const mat = fx.mesh.material;
+    if (mat.map !== map) mat.map = map;
+    mat.color.setHex(color);
+    mat.opacity = delay > 0 ? 0 : opacity;
+    mat.rotation = Math.random() * Math.PI * 2;
+    fx.mesh.position.copy(pos);
+    fx.mesh.scale.set(startScale, startScale, 1);
+    fx.mesh.visible = true;
+    fx.startScale = startScale;
+    fx.endScale = endScale;
+    fx.life = life;
+    fx.maxLife = life;
+    fx.opacity = opacity;
+    fx.delay = delay;
+    flashEffects.push(fx);
+  }
+
+  function spawnShockwaveQuad(pos, color, startScale, endScale, life, opacity, billboard, additive, sizeScale = 1) {
+    let wave = shockwavePool.pop();
+    if (!wave) {
+      const material = new THREE.MeshBasicMaterial({
+        map: explosionShockwaveTex,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+      wave = { mesh: new THREE.Mesh(shockwaveGeo, material) };
+      scene.add(wave.mesh);
+    }
+    const mat = wave.mesh.material;
+    mat.color.setHex(color);
+    mat.opacity = opacity;
+    const blending = additive ? THREE.AdditiveBlending : THREE.NormalBlending;
+    if (mat.blending !== blending) {
+      mat.blending = blending;
+      mat.needsUpdate = true;
+    }
+    wave.mesh.position.copy(pos);
+    wave.mesh.scale.set(startScale, startScale, 1);
+    if (billboard) {
+      wave.mesh.lookAt(tmpExplosionCam);
+    } else {
+      wave.mesh.rotation.set(-Math.PI / 2, 0, Math.random() * Math.PI * 2);
+    }
+    wave.mesh.visible = true;
+    wave.startScale = startScale;
+    wave.endScale = endScale;
+    wave.sizeScale = sizeScale;
+    wave.life = life;
+    wave.maxLife = life;
+    wave.opacity = opacity;
+    wave.billboard = billboard;
+    shockwaves.push(wave);
+  }
+
+  function triggerExplosionLight(pos, isMidAir) {
+    if (!explosionLights.length) return;
+    let slot = explosionLights[0];
+    for (let i = 1; i < explosionLights.length; i++) {
+      if (explosionLights[i].life < slot.life) slot = explosionLights[i];
+    }
+    slot.light.position.copy(pos);
+    if (!isMidAir) slot.light.position.y += 2.1;
+    slot.light.color.copy(fxColorWhiteHot);
+    slot.peak = isMidAir ? 26 : 36;
+    slot.light.intensity = slot.peak;
+    slot.maxLife = (isMidAir ? 0.34 : 0.46) * 1.2;
+    slot.life = slot.maxLife;
+    slot.phase = Math.random() * Math.PI * 2;
+  }
+
   function spawnExplosion(pos, isMidAir = false) {
-    const camWorld = new THREE.Vector3();
-    camera.getWorldPosition(camWorld);
-    const dist = pos.distanceTo(camWorld);
+    const durationScale = 1.28;
+    const spawnExplosionParticle = (particlePos, velocity, color, size, life, gravity, isSmoke, opacity, options) => {
+      velocity.multiplyScalar(0.84);
+      spawnParticle(particlePos, velocity, color, size * EXPLOSION_SIZE_MULTIPLIER, life * durationScale, gravity, isSmoke, opacity, options);
+    };
+    camera.getWorldPosition(tmpExplosionCam);
+    const dist = pos.distanceTo(tmpExplosionCam);
     sound.playExplosion(dist);
-    if (dist < 220) state.shake = Math.min(0.55, state.shake + (1 - dist / 220) * 0.42);
-
-    const rMat = new THREE.MeshBasicMaterial({
-      color: isMidAir ? 0xffdf88 : 0xffc978,
-      transparent: true, opacity: 0.85,
-      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false
-    });
-    const ring = new THREE.Mesh(ringGeo, rMat);
-    ring.position.copy(pos);
-    ring.lookAt(camWorld);
-    scene.add(ring);
-    shockwaves.push({ mesh: ring, life: 0.52, maxLife: 0.52 });
-
-    const fireCount = isMidAir ? 18 : 14;
-    for (let i = 0; i < fireCount; i++) {
-      const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.35, Math.random() - 0.5)
-        .normalize().multiplyScalar(10 + Math.random() * 32);
-      spawnParticle(pos, v, i % 2 ? 0xff7b1a : 0xffe066, 1.6 + Math.random() * 2.7, 0.6 + Math.random() * 0.45, isMidAir ? -1.5 : 2.5, true);
+    if (dist < 260) {
+      const proximity = 1 - dist / 260;
+      state.shake = Math.min(0.62, state.shake + proximity * proximity * 0.52);
     }
-    for (let i = 0; i < 12; i++) {
-      const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.7, Math.random() - 0.5)
-        .normalize().multiplyScalar(5 + Math.random() * 18);
-      spawnParticle(pos, v, 0x22201e, 2.2 + Math.random() * 3.2, 1.7 + Math.random() * 1.4, 2.8, true);
+
+    const isTouch = PVO.isTouchDevice;
+    const distScale = 1 + Math.min(1.35, dist * 0.0022);
+    const blastPos = tmpExplosionPos.copy(pos);
+    if (!isMidAir) {
+      blastPos.y = Math.max(blastPos.y, terrainGroundHeightAt(pos.x, pos.z) + 0.65);
     }
-    for (let i = 0; i < 10; i++) {
-      const v = new THREE.Vector3(Math.random() - 0.5, Math.random() * 0.6, Math.random() - 0.5)
-        .normalize().multiplyScalar(18 + Math.random() * 48);
-      spawnParticle(pos, v, 0xffaa33, 1.0 + Math.random() * 0.85, 1.3 + Math.random() * 1.1, -18, false);
+
+    triggerExplosionLight(blastPos, isMidAir);
+
+    // 1. Multi-stage blinding detonation flash + atmospheric HDR scatter bloom
+    spawnFlashSprite(
+      blastPos,
+      0xffffff,
+      (isMidAir ? 8.5 : 10.5) * distScale * EXPLOSION_SIZE_MULTIPLIER,
+      (isMidAir ? 19 : 23) * distScale * EXPLOSION_SIZE_MULTIPLIER,
+      (isMidAir ? 0.11 : 0.14) * durationScale,
+      1.0,
+      explosionFlashTex
+    );
+    spawnFlashSprite(
+      blastPos,
+      isMidAir ? 0xffc88a : 0xffaa52,
+      (isMidAir ? 15 : 19) * distScale * EXPLOSION_SIZE_MULTIPLIER,
+      (isMidAir ? 36 : 44) * distScale * EXPLOSION_SIZE_MULTIPLIER,
+      (isMidAir ? 0.26 : 0.34) * durationScale,
+      0.78,
+      explosionFlashTex
+    );
+    spawnFlashSprite(
+      blastPos,
+      0xff9b38,
+      (isMidAir ? 4.8 : 6.0) * EXPLOSION_SIZE_MULTIPLIER,
+      (isMidAir ? 13.5 : 17.0) * EXPLOSION_SIZE_MULTIPLIER,
+      (isMidAir ? 0.32 : 0.44) * durationScale,
+      0.72,
+      explosionFireTex
+    );
+
+    // 2. Subtle atmospheric pressure / condensation shockwave (not cartoon yellow ring)
+    spawnShockwaveQuad(
+      blastPos,
+      isMidAir ? 0xe9e4dc : 0xdccbb8,
+      2.2,
+      isMidAir ? 30 : 34,
+      (isMidAir ? 0.28 : 0.34) * durationScale,
+      isMidAir ? 0.36 : 0.30,
+      true,
+      false,
+      EXPLOSION_SIZE_MULTIPLIER
+    );
+    if (!isMidAir) {
+      const groundWavePos = tmpExplosionVel.set(
+        pos.x,
+        terrainGroundHeightAt(pos.x, pos.z) + 0.38,
+        pos.z
+      );
+      spawnShockwaveQuad(
+        groundWavePos,
+        0x9c8972,
+        3.2,
+        38,
+        0.54 * durationScale,
+        0.44,
+        false,
+        false,
+        EXPLOSION_SIZE_MULTIPLIER
+      );
+    }
+
+    // 3. Incandescent plasma core (additive, fast initial burst with heavy air drag)
+    const coreCount = isTouch ? 2 : 4;
+    for (let i = 0; i < coreCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const yDir = isMidAir ? (Math.random() - 0.5) * 1.8 : 0.15 + Math.random() * 1.15;
+      tmpExplosionVel.set(Math.cos(theta), yDir, Math.sin(theta))
+        .normalize()
+        .multiplyScalar((isMidAir ? 12 : 10) + Math.random() * 16);
+      spawnExplosionParticle(
+        blastPos,
+        tmpExplosionVel,
+        0xfff2c6,
+        (isMidAir ? 2.4 : 2.9) + Math.random() * 1.9,
+        0.24 + Math.random() * 0.18,
+        isMidAir ? 0.4 : 3.2,
+        false,
+        0.88,
+        {
+          kind: 'fire',
+          additive: true,
+          priority: true,
+          colorMode: 'fireCore',
+          drag: 5.4,
+          growth: 1.35,
+          fadeIn: 0.02,
+          fadePower: 1.7
+        }
+      );
+    }
+
+    // 4. Turbulent blackbody fireball body (NormalBlending so dark charred edges contrast against hot core)
+    const bodyCount = isTouch ? 4 : 7;
+    for (let i = 0; i < bodyCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const yDir = isMidAir ? (Math.random() - 0.5) * 1.85 : 0.25 + Math.random() * 1.35;
+      tmpExplosionVel.set(Math.cos(theta), yDir, Math.sin(theta))
+        .normalize()
+        .multiplyScalar((isMidAir ? 10 : 12) + Math.random() * 20);
+      spawnExplosionParticle(
+        blastPos,
+        tmpExplosionVel,
+        0xff8a24,
+        (isMidAir ? 2.6 : 3.2) + Math.random() * 2.4,
+        0.48 + Math.random() * 0.36,
+        isMidAir ? 0.8 : 4.2,
+        true,
+        0.86,
+        {
+          kind: 'fire',
+          additive: false,
+          priority: true,
+          colorMode: 'fireBody',
+          drag: 3.9,
+          growth: 1.55,
+          fadeIn: 0.05,
+          fadePower: 1.45
+        }
+      );
+    }
+
+    // 5. Dense soot / HE cordite smoke plume (emerges smoothly as fireball cools)
+    const smokeCount = isTouch ? 4 : 7;
+    const smokePalette = isMidAir
+      ? [0x1c1a18, 0x2b2825, 0x3b3733]
+      : [0x171514, 0x24201d, 0x322c27];
+    for (let i = 0; i < smokeCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const yDir = isMidAir ? (Math.random() - 0.45) * 1.6 : 0.35 + Math.random() * 1.25;
+      tmpExplosionVel.set(Math.cos(theta), yDir, Math.sin(theta))
+        .normalize()
+        .multiplyScalar((isMidAir ? 9 : 8) + Math.random() * 16);
+      const smokeHex = smokePalette[i % smokePalette.length];
+      spawnExplosionParticle(
+        blastPos,
+        tmpExplosionVel,
+        smokeHex,
+        (isMidAir ? 3.2 : 3.8) + Math.random() * 2.8,
+        (isMidAir ? 1.9 : 2.5) + Math.random() * 1.3,
+        isMidAir ? 0.65 : 2.3,
+        true,
+        isMidAir ? 0.64 : 0.74,
+        {
+          kind: 'smoke',
+          priority: true,
+          colorMode: 'static',
+          drag: isMidAir ? 3.4 : 2.4,
+          growth: isMidAir ? 1.7 : 2.15,
+          fadeIn: 0.14,
+          fadePower: 1.3,
+          windX: 1.25,
+          windZ: 0.55
+        }
+      );
+    }
+
+    // 6. Ground impact radial dirt & dust ejecta skirt
+    if (!isMidAir) {
+      const dustCount = isTouch ? 3 : 5;
+      for (let i = 0; i < dustCount; i++) {
+        const theta = (i / dustCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+        tmpExplosionVel.set(
+          Math.cos(theta) * (10 + Math.random() * 12),
+          3.2 + Math.random() * 6.5,
+          Math.sin(theta) * (10 + Math.random() * 12)
+        );
+        spawnExplosionParticle(
+          blastPos,
+          tmpExplosionVel,
+          i % 2 ? 0x4b3d30 : 0x382e25,
+          2.8 + Math.random() * 2.4,
+          1.4 + Math.random() * 0.9,
+          -2.8,
+          true,
+          0.56,
+          {
+            kind: 'smoke',
+            priority: true,
+            drag: 2.1,
+            growth: 2.0,
+            fadeIn: 0.08,
+            fadePower: 1.4
+          }
+        );
+      }
+    }
+
+    // 7. High-velocity incandescent shrapnel & molten ember streaks
+    const sparkCount = isTouch ? 6 : 10;
+    for (let i = 0; i < sparkCount; i++) {
+      const theta = Math.random() * Math.PI * 2;
+      const yDir = isMidAir ? (Math.random() - 0.5) * 1.9 : 0.25 + Math.random() * 1.2;
+      tmpExplosionVel.set(Math.cos(theta), yDir, Math.sin(theta))
+        .normalize()
+        .multiplyScalar(28 + Math.random() * 54);
+      spawnExplosionParticle(
+        blastPos,
+        tmpExplosionVel,
+        0xfff2c2,
+        0.75 + Math.random() * 0.65,
+        0.55 + Math.random() * 0.78,
+        -19.5,
+        false,
+        0.96,
+        {
+          kind: 'spark',
+          priority: true,
+          colorMode: 'spark',
+          drag: 1.35
+        }
+      );
     }
   }
 
@@ -914,10 +1494,11 @@
     state.kills++;
     PVO.ui.triggerHitmarker(true);
     sound.playHit(true);
-    if (drone.mode === 'attack') PVO.quests.addProgress('attack', 1, false);
+    const isAttackingTarget = drone.mode === 'attack';
+    if (isAttackingTarget) PVO.quests.addProgress('attack', 1);
     awardKillDollars(
-      drone.mode === 'attack' ? PVO.KILL_REWARDS.attack : PVO.KILL_REWARDS.standard,
-      drone.mode === 'attack' ? 'attack' : 'standard'
+      isAttackingTarget ? PVO.KILL_REWARDS.attack : PVO.KILL_REWARDS.standard,
+      isAttackingTarget ? 'attack' : 'standard'
     );
   }
 
@@ -942,16 +1523,23 @@
     bullets.length = 0;
     casings.forEach(casing => scene.remove(casing.mesh));
     casings.length = 0;
-    particles.forEach(particle => {
-      particle.mesh.visible = false;
-      particlePool.push(particle);
+    for (let i = particles.length - 1; i >= 0; i--) {
+      recycleParticleAt(i);
+    }
+    flashEffects.forEach(fx => {
+      fx.mesh.visible = false;
+      flashPool.push(fx);
     });
-    particles.length = 0;
+    flashEffects.length = 0;
     shockwaves.forEach(wave => {
-      scene.remove(wave.mesh);
-      wave.mesh.material.dispose();
+      wave.mesh.visible = false;
+      shockwavePool.push(wave);
     });
     shockwaves.length = 0;
+    explosionLights.forEach(slot => {
+      slot.life = 0;
+      slot.light.intensity = 0;
+    });
     impactSites.forEach(site => {
       if (site.mesh) {
         scene.remove(site.mesh);
@@ -1184,7 +1772,8 @@
   PVO.canDrivePickup = function () {
     return PVO.activeVehicleId === 'standard' ||
       PVO.activeVehicleId === 'armored' ||
-      PVO.activeVehicleId === 'landtrek';
+      PVO.activeVehicleId === 'landtrek' ||
+      PVO.activeVehicleId === 'strela10';
   };
   PVO.togglePickupDrive = function () {
     if (!PVO.canDrivePickup() || !state.playing || state.dead) return false;
@@ -1474,6 +2063,12 @@
 
   window.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  PVO.jump = function () {
+    if (!state.playing || state.onTurret || state.drivingPickup || !state.grounded) return;
+    state.walkVelY = 7.2;
+    state.grounded = false;
+  };
+
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
     if (!state.playing) return;
@@ -1507,10 +2102,7 @@
       e.preventDefault();
     }
 
-    if (e.code === 'Space' && !state.onTurret && state.grounded) {
-      state.walkVelY = 7.2;
-      state.grounded = false;
-    }
+    if (e.code === 'Space') PVO.jump();
   });
 
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -1535,6 +2127,8 @@
   const moveForward = new THREE.Vector3();
   const moveRight = new THREE.Vector3();
   const pickupCollisionCenter = new THREE.Vector3();
+  const walkCollisionStart = new THREE.Vector3();
+  const walkCollisionEnd = new THREE.Vector3();
   const worldUp = new THREE.Vector3(0, 1, 0);
   const driveExitOffset = new THREE.Vector3();
   const driveStartPosition = new THREE.Vector3();
@@ -1576,13 +2170,15 @@
     if (state.touchBrake) {
       state.vehicleSpeed = Math.sign(speed) * Math.max(0, Math.abs(speed) - 13 * dt);
     } else if (forwardInput > 0) {
+      const maxForwardSpeed = PVO.activeVehicleId === 'strela10' ? 11.5 : 17;
       state.vehicleSpeed = speed < 0
         ? Math.min(0, speed + 13 * dt)
-        : Math.min(17, speed + 7.5 * dt);
+        : Math.min(maxForwardSpeed, speed + (PVO.activeVehicleId === 'strela10' ? 5.5 : 7.5) * dt);
     } else if (forwardInput < 0) {
+      const maxReverseSpeed = PVO.activeVehicleId === 'strela10' ? -4.5 : -6;
       state.vehicleSpeed = speed > 0
         ? Math.max(0, speed - 13 * dt)
-        : Math.max(-6, speed - 5 * dt);
+        : Math.max(maxReverseSpeed, speed - 5 * dt);
     } else {
       state.vehicleSpeed = Math.sign(speed) * Math.max(0, Math.abs(speed) - 4.5 * dt);
     }
@@ -1645,11 +2241,19 @@
           (suspension.radius || 0.43);
       }
     }
+    if (pickupModel && typeof pickupModel.advanceTracks === 'function') {
+      pickupModel.advanceTracks(state.vehicleSpeed * dt);
+    }
   }
 
   function updatePickupSuspension(dt) {
     const pickup = PVO.pickupGroup;
-    const wheelGroups = PVO.activePickupModel && PVO.activePickupModel.wheelGroups;
+    const pickupModel = PVO.activePickupModel;
+    if (pickupModel && typeof pickupModel.updateSuspension === 'function') {
+      pickupModel.updateSuspension(PVO.getTerrainSurfaceHeight, dt);
+      return;
+    }
+    const wheelGroups = pickupModel && pickupModel.wheelGroups;
     if (!Array.isArray(wheelGroups) || wheelGroups.length < 4) return;
     driveWheelGrounds.length = wheelGroups.length;
 
@@ -2008,7 +2612,7 @@
       const groundHeight = PVO.getTerrainHeight(missile.pos.x, missile.pos.z);
       if (missile.pos.y <= groundHeight + 0.35) {
         missile.impactResolved = true;
-        spawnExplosion(missile.pos, true);
+        spawnExplosion(missile.pos, false);
         missile.age = missile.maxAge;
       }
     }
@@ -2046,6 +2650,7 @@
     } else {
       if (state.playing) {
         const speed = (keys['ShiftLeft'] || keys['ShiftRight']) ? 10.5 : 5.6;
+        walkCollisionStart.copy(state.walkPos);
         moveForward.set(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
         moveRight.set(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
 
@@ -2066,11 +2671,38 @@
 
         state.walkVelY -= 19.6 * dt;
         state.walkPos.y += state.walkVelY * dt;
-        const groundEyeY = PVO.getTerrainHeight(state.walkPos.x, state.walkPos.z) + 1.75;
+        const groundEyeY = PVO.getTerrainSurfaceHeight(state.walkPos.x, state.walkPos.z) + 1.75;
         if (state.walkPos.y <= groundEyeY) {
           state.walkPos.y = groundEyeY;
           state.walkVelY = 0;
           state.grounded = true;
+        }
+
+        walkCollisionStart.y -= 0.85;
+        walkCollisionEnd.set(state.walkPos.x, state.walkPos.y - 0.85, state.walkPos.z);
+        if (PVO.getHighriseImpactPoint(walkCollisionStart, walkCollisionEnd, 0.42)) {
+          const targetX = state.walkPos.x;
+          const targetZ = state.walkPos.z;
+          state.walkPos.x = walkCollisionStart.x;
+          state.walkPos.z = walkCollisionStart.z;
+
+          walkCollisionEnd.set(targetX, walkCollisionStart.y, walkCollisionStart.z);
+          if (!PVO.getHighriseImpactPoint(walkCollisionStart, walkCollisionEnd, 0.42)) {
+            state.walkPos.x = targetX;
+          }
+
+          walkCollisionStart.set(state.walkPos.x, walkCollisionStart.y, walkCollisionStart.z);
+          walkCollisionEnd.set(state.walkPos.x, state.walkPos.y - 0.85, targetZ);
+          if (!PVO.getHighriseImpactPoint(walkCollisionStart, walkCollisionEnd, 0.42)) {
+            state.walkPos.z = targetZ;
+          }
+
+          const slideGroundY = PVO.getTerrainSurfaceHeight(state.walkPos.x, state.walkPos.z) + 1.75;
+          if (state.walkPos.y <= slideGroundY) {
+            state.walkPos.y = slideGroundY;
+            state.walkVelY = 0;
+            state.grounded = true;
+          }
         }
 
         const resolvePickupCollision = PVO.pickupGroup.userData.resolveCollision;
@@ -2448,30 +3080,113 @@
         const p = particles[i];
         p.life -= dt;
         if (p.life <= 0) {
-          p.mesh.visible = false;
-          particlePool.push(p);
-          particles.splice(i, 1);
+          recycleParticleAt(i);
           continue;
         }
+        if (p.drag > 0) {
+          p.vel.multiplyScalar(Math.exp(-p.drag * dt));
+        }
         p.vel.y += p.gravity * dt;
-        p.mesh.position.addScaledVector(p.vel, dt);
-        const frac = p.life / p.maxLife;
-        p.mesh.material.opacity = frac * p.opacity;
-        if (p.isSmoke) p.mesh.scale.setScalar(p.size * (1 + (1 - frac) * 1.8));
+        p.mesh.position.x += (p.vel.x + p.windX) * dt;
+        p.mesh.position.y += p.vel.y * dt;
+        p.mesh.position.z += (p.vel.z + p.windZ) * dt;
+
+        const progress = 1 - p.life / p.maxLife;
+        const fadeInFactor = p.fadeIn > 0 && progress < p.fadeIn
+          ? progress / p.fadeIn
+          : 1;
+        const fadeOutFactor = Math.pow(Math.max(0, 1 - progress), p.fadePower);
+        p.mesh.material.opacity = p.opacity * fadeInFactor * fadeOutFactor;
+
+        if (p.colorMode === 'fireCore') {
+          if (progress < 0.35) {
+            p.mesh.material.color.lerpColors(fxColorWhiteHot, fxColorGoldHot, progress / 0.35);
+          } else {
+            p.mesh.material.color.lerpColors(fxColorGoldHot, fxColorFireOrange, (progress - 0.35) / 0.65);
+          }
+        } else if (p.colorMode === 'fireBody') {
+          if (progress < 0.22) {
+            p.mesh.material.color.lerpColors(fxColorGoldHot, fxColorFireOrange, progress / 0.22);
+          } else if (progress < 0.62) {
+            p.mesh.material.color.lerpColors(fxColorFireOrange, fxColorDeepEmber, (progress - 0.22) / 0.4);
+          } else {
+            p.mesh.material.color.lerpColors(fxColorDeepEmber, fxColorSootDark, (progress - 0.62) / 0.38);
+          }
+        } else if (p.colorMode === 'spark') {
+          if (progress < 0.35) {
+            p.mesh.material.color.lerpColors(fxColorWhiteHot, fxColorFireOrange, progress / 0.35);
+          } else {
+            p.mesh.material.color.lerpColors(fxColorFireOrange, fxColorDeepEmber, (progress - 0.35) / 0.65);
+          }
+        }
+
+        if (p.isSpark) {
+          const speed = p.vel.length();
+          p.mesh.scale.set(
+            p.size * 0.2 * (1 - progress * 0.45),
+            p.size * 0.2 * (1 - progress * 0.45),
+            Math.max(0.22, speed * 0.048 * Math.max(0.55, p.size))
+          );
+          if (speed > 0.05) {
+            tmpSparkLook.copy(p.mesh.position).add(p.vel);
+            p.mesh.lookAt(tmpSparkLook);
+          }
+        } else {
+          p.mesh.material.rotation += p.rotSpeed * dt;
+          const scale = p.baseScale * (1 + Math.pow(progress, 0.68) * p.growth);
+          p.mesh.scale.set(scale, scale, 1);
+        }
       }
 
+      for (let i = flashEffects.length - 1; i >= 0; i--) {
+        const fx = flashEffects[i];
+        if (fx.delay > 0) {
+          fx.delay -= dt;
+          continue;
+        }
+        fx.life -= dt;
+        if (fx.life <= 0) {
+          fx.mesh.visible = false;
+          flashPool.push(fx);
+          flashEffects.splice(i, 1);
+          continue;
+        }
+        const progress = 1 - fx.life / fx.maxLife;
+        const easeOut = 1 - Math.pow(1 - progress, 2.6);
+        const scale = THREE.MathUtils.lerp(fx.startScale, fx.endScale, easeOut);
+        fx.mesh.scale.set(scale, scale, 1);
+        fx.mesh.material.opacity = fx.opacity * Math.pow(1 - progress, 2.4);
+      }
+
+      if (shockwaves.length > 0) camera.getWorldPosition(tmpExplosionCam);
       for (let i = shockwaves.length - 1; i >= 0; i--) {
         const s = shockwaves[i];
         s.life -= dt;
         if (s.life <= 0) {
-          scene.remove(s.mesh);
-          s.mesh.material.dispose();
+          s.mesh.visible = false;
+          shockwavePool.push(s);
           shockwaves.splice(i, 1);
           continue;
         }
-        const p = 1 - s.life / s.maxLife;
-        s.mesh.scale.setScalar(1 + p * 28);
-        s.mesh.material.opacity = (1 - p) * 0.78;
+        const progress = 1 - s.life / s.maxLife;
+        const scale = THREE.MathUtils.lerp(s.startScale, s.endScale, Math.pow(progress, 0.52)) * (s.sizeScale || 1);
+        s.mesh.scale.set(scale, scale, 1);
+        s.mesh.material.opacity = s.opacity * Math.pow(1 - progress, 1.85);
+        if (s.billboard) s.mesh.lookAt(tmpExplosionCam);
+      }
+
+      for (let i = 0; i < explosionLights.length; i++) {
+        const slot = explosionLights[i];
+        if (slot.life <= 0) continue;
+        slot.life = Math.max(0, slot.life - dt);
+        const frac = slot.life / slot.maxLife;
+        const flicker = 0.9 + 0.1 * Math.sin(PVO.windUniform.value * 58 + slot.phase);
+        slot.light.intensity = slot.peak * Math.pow(frac, 2.15) * flicker;
+        if (frac > 0.55) {
+          slot.light.color.lerpColors(fxColorLightWarm, fxColorWhiteHot, (frac - 0.55) / 0.45);
+        } else {
+          slot.light.color.lerpColors(fxColorLightRed, fxColorLightWarm, frac / 0.55);
+        }
       }
 
       PVO.ui.updateHUD(state, drones, getDistanceToTurret());

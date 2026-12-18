@@ -514,6 +514,9 @@ window.PVO = window.PVO || {};
     });
 
     const roadWheelZ = [-1.92, -1.18, -0.44, 0.30, 1.04, 1.78];
+    const roadWheels = [];
+    const rotatingWheels = [];
+    const trackSupportOffsets = [-1, 1].map(() => roadWheelZ.map(() => 0));
     function createRoadWheel(side) {
       const wheel = new THREE.Group();
       const tire = new THREE.Mesh(new THREE.LatheGeometry([
@@ -759,16 +762,28 @@ window.PVO = window.PVO || {};
         const wheel = createRoadWheel(side);
         wheel.position.set(side * 1.24, 0.36, z);
         chassis.add(wheel);
+        wheel.userData.suspension = {
+          localX: side * 1.24,
+          localZ: z,
+          restY: 0.36,
+          radius: 0.332,
+          sideIndex: side > 0 ? 1 : 0,
+          roadWheelIndex: roadWheelZ.indexOf(z)
+        };
+        roadWheels.push(wheel);
+        rotatingWheels.push({ mesh: wheel, radius: 0.332 });
         addCylinder(chassis, 0.06, 0.06, 0.12, 8, side * 1.04, 0.50, z + 0.16, materials.oliveDark, 0, 0, Math.PI / 2);
         addBox(chassis, 0.08, 0.09, 0.24, side * 1.07, 0.43, z + 0.08, materials.oliveDark, 0.65);
       });
       const sprocket = createSprocket(side);
       sprocket.position.set(side * 1.24, 0.62, 2.50);
       chassis.add(sprocket);
+      rotatingWheels.push({ mesh: sprocket, radius: 0.27 });
       addCylinder(chassis, 0.11, 0.12, 0.18, 12, side * 1.06, 0.62, 2.50, materials.oliveDark, 0, 0, Math.PI / 2);
       const idler = createIdler(side);
       idler.position.set(side * 1.24, 0.63, -2.56);
       chassis.add(idler);
+      rotatingWheels.push({ mesh: idler, radius: 0.25 });
       addCylinder(chassis, 0.08, 0.08, 0.16, 10, side * 1.06, 0.63, -2.56, materials.oliveDark, 0, 0, Math.PI / 2);
 
       addBox(chassis, 0.44, 0.24, 0.04, side * 1.24, 0.84, -2.92, materials.oliveDark, -0.22);
@@ -782,19 +797,44 @@ window.PVO = window.PVO || {};
     const trackLinksPerSide = 78;
     const trackDummy = new THREE.Object3D();
     const trackMeshes = [];
+    let trackOffset = 0;
     [-1, 1].forEach(side => {
       const track = new THREE.InstancedMesh(trackGeometry, materials.track, trackLinksPerSide);
       track.castShadow = true;
       track.receiveShadow = true;
       chassis.add(track);
-      trackMeshes.push({ mesh: track, x: side * 1.24 });
+      trackMeshes.push({ mesh: track, x: side * 1.24, sideIndex: side > 0 ? 1 : 0 });
     });
+
+    function getTrackSupportOffset(z, offsets) {
+      if (z <= roadWheelZ[0]) return offsets[0];
+      const lastIndex = roadWheelZ.length - 1;
+      if (z >= roadWheelZ[lastIndex]) return offsets[lastIndex];
+      for (let i = 0; i < lastIndex; i++) {
+        if (z <= roadWheelZ[i + 1]) {
+          const t = (z - roadWheelZ[i]) / (roadWheelZ[i + 1] - roadWheelZ[i]);
+          return THREE.MathUtils.lerp(offsets[i], offsets[i + 1], t);
+        }
+      }
+      return offsets[lastIndex];
+    }
 
     function updateTracks(offset) {
       const step = trackData.totalLength / trackLinksPerSide;
-      trackMeshes.forEach(({ mesh, x }) => {
+      trackMeshes.forEach(({ mesh, x, sideIndex }) => {
+        const supportOffsets = trackSupportOffsets[sideIndex];
         for (let i = 0; i < trackLinksPerSide; i++) {
           const sample = trackData.sampleAt((offset || 0) + i * step);
+          const supportOffset = getTrackSupportOffset(sample.z, supportOffsets);
+          const offsetBefore = getTrackSupportOffset(sample.z - 0.05, supportOffsets);
+          const offsetAfter = getTrackSupportOffset(sample.z + 0.05, supportOffsets);
+          const baseAngle = sample.angle;
+          const supportSlope = (offsetAfter - offsetBefore) / 0.1;
+          sample.y += supportOffset;
+          sample.angle = Math.atan2(
+            Math.sin(baseAngle) + supportSlope * Math.cos(baseAngle),
+            Math.cos(baseAngle)
+          );
           trackDummy.position.set(x, sample.y, sample.z);
           trackDummy.rotation.set(-sample.angle, 0, 0);
           trackDummy.updateMatrix();
@@ -803,7 +843,80 @@ window.PVO = window.PVO || {};
         mesh.instanceMatrix.needsUpdate = true;
       });
     }
+    function advanceTracks(distance) {
+      trackOffset -= distance;
+      updateTracks(trackOffset);
+      rotatingWheels.forEach(({ mesh, radius }) => {
+        mesh.rotation.x += distance / radius;
+      });
+    }
     updateTracks(0);
+
+    function updateSuspension(getSurfaceHeight, delta) {
+      root.rotation.order = 'YXZ';
+      const yawCos = Math.cos(root.rotation.y);
+      const yawSin = Math.sin(root.rotation.y);
+      let totalGround = 0;
+      let frontGround = 0;
+      let rearGround = 0;
+      let leftGround = 0;
+      let rightGround = 0;
+      let frontCount = 0;
+      let rearCount = 0;
+      let leftCount = 0;
+      let rightCount = 0;
+      const groundHeights = [];
+
+      roadWheels.forEach(wheel => {
+        const suspension = wheel.userData.suspension;
+        const worldX = root.position.x + yawCos * suspension.localX + yawSin * suspension.localZ;
+        const worldZ = root.position.z - yawSin * suspension.localX + yawCos * suspension.localZ;
+        const groundY = getSurfaceHeight(worldX, worldZ);
+        groundHeights.push(groundY);
+        totalGround += groundY;
+        if (suspension.localZ > 0) {
+          frontGround += groundY;
+          frontCount++;
+        } else {
+          rearGround += groundY;
+          rearCount++;
+        }
+        if (suspension.localX > 0) {
+          rightGround += groundY;
+          rightCount++;
+        } else {
+          leftGround += groundY;
+          leftCount++;
+        }
+      });
+
+      const averageGround = totalGround / roadWheels.length;
+      const targetPitch = -Math.atan2(
+        frontGround / frontCount - rearGround / rearCount,
+        3.7
+      );
+      const targetRoll = Math.atan2(
+        rightGround / rightCount - leftGround / leftCount,
+        2.48
+      );
+      const suspensionAlpha = 1 - Math.exp(-10 * delta);
+      const bodyAlpha = 1 - Math.exp(-7 * delta);
+      root.rotation.x += (THREE.MathUtils.clamp(targetPitch, -0.28, 0.28) - root.rotation.x) * bodyAlpha;
+      root.rotation.z += (THREE.MathUtils.clamp(targetRoll, -0.24, 0.24) - root.rotation.z) * bodyAlpha;
+      root.position.y += (averageGround - root.position.y) * suspensionAlpha;
+
+      roadWheels.forEach((wheel, index) => {
+        const suspension = wheel.userData.suspension;
+        wheel.position.y = suspension.restY + THREE.MathUtils.clamp(
+          groundHeights[index] - averageGround,
+          -0.16,
+          0.16
+        );
+        trackSupportOffsets[suspension.sideIndex][suspension.roadWheelIndex] =
+          wheel.position.y - suspension.restY;
+      });
+      updateTracks(trackOffset);
+    }
 
     const irGroup = new THREE.Group();
     irGroup.position.set(1.22, 1.38, 2.02);
@@ -1200,6 +1313,7 @@ window.PVO = window.PVO || {};
     return {
       group: root,
       materials,
+      driveHeadingOffset: Math.PI,
       turretBase,
       turretYaw,
       turretPitch,
@@ -1215,6 +1329,8 @@ window.PVO = window.PVO || {};
       tubes,
       fireTube,
       updateTracks,
+      advanceTracks,
+      updateSuspension,
       getActiveMissiles: () => activeMissiles,
       updateFX,
       resetAll

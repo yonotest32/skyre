@@ -74,6 +74,7 @@ window.PVO = window.PVO || {};
       PVO.updateMoneyUI();
       if (PVO.resetMissionForWeaponChange) PVO.resetMissionForWeaponChange();
       if (PVO.applySelectedVehicle) PVO.applySelectedVehicle(true);
+      this.render();
     },
 
     render() {

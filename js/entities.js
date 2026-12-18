@@ -417,7 +417,10 @@ window.PVO = window.PVO || {};
           pickupModel = {
             group: weapon.group,
             materials: weapon.materials,
-            updateTracks: weapon.updateTracks
+            driveHeadingOffset: weapon.driveHeadingOffset,
+            updateTracks: weapon.updateTracks,
+            advanceTracks: weapon.advanceTracks,
+            updateSuspension: weapon.updateSuspension
           };
           scene.add(pickupModel.group);
         } else {

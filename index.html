@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <title>Sky Keeper — симулятор ПВО</title>
   
-  <meta name="app-build" content="20261218-2115">
+  <meta name="app-build" content="20261218-2225">
   <meta name="application-name" content="Sky Keeper">
   <meta name="theme-color" content="#0b1710">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -59,7 +59,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=20261218-1841">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=20261218-1841">
   <link rel="manifest" href="manifest.json?v=20261218-1841">
-  <link rel="stylesheet" href="css/style.css?v=20261218-2115">
+  <link rel="stylesheet" href="css/style.css?v=20261218-2442">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body class="auth-pending">
@@ -199,6 +199,10 @@
     <div id="touch-joystick" role="application" aria-label="Movement joystick">
       <div id="touch-joystick-knob"></div>
     </div>
+    <button id="touch-jump" class="touch-control touch-jump" type="button" aria-label="Прыжок" data-i18n-aria-label="touchJump">
+      <i class="fa-solid fa-person-running" aria-hidden="true"></i>
+      <span data-i18n="touchJump">ПРЫЖОК</span>
+    </button>
     <button id="touch-interact" class="touch-control touch-interact" type="button" aria-label="Занять или покинуть турель" data-i18n-aria-label="touchInteract">
       <i class="fa-solid fa-person-rifle" aria-hidden="true"></i>
     </button>
@@ -260,7 +264,7 @@
         <div class="menu-buttons">
           <button id="btn-play" class="menu-btn primary"><i class="fa-solid fa-plane-up" aria-hidden="true"></i><span data-i18n="startMission">Начать смену</span></button>
           <button id="btn-end-shift" class="menu-btn danger" hidden><i class="fa-solid fa-flag-checkered" aria-hidden="true"></i><span data-i18n="endShift">Завершить смену</span></button>
-          <button id="btn-quests" class="menu-btn secondary"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span data-i18n="quests">Квесты</span></button>
+          <button id="btn-quests" class="menu-btn secondary"><i class="fa-solid fa-list-check" aria-hidden="true"></i><span data-i18n="quests">Квесты</span><span id="quests-notification" class="quest-notification" aria-hidden="true" hidden>!</span></button>
           <button id="btn-inventory" class="menu-btn secondary"><i class="fa-solid fa-shop" aria-hidden="true"></i><span data-i18n="inventory">Магазин</span></button>
           <button id="btn-garage" class="menu-btn secondary"><i class="fa-solid fa-warehouse" aria-hidden="true"></i><span data-i18n="hangar">Ангар</span><span class="menu-new-badge">NEW!</span></button>
           <button id="btn-armament" class="menu-btn secondary"><i class="fa-solid fa-rocket" aria-hidden="true"></i><span data-i18n="armament">Вооружение</span></button>
@@ -347,6 +351,39 @@
     <div class="setting-row">
       <label for="set-invert"><i class="fa-solid fa-arrows-up-down label-icon" aria-hidden="true"></i><span data-i18n="invertY">Инверсия оси Y</span></label>
       <input id="set-invert" type="checkbox">
+    </div>
+    <div id="touch-layout-setting" class="setting-row">
+      <button id="btn-touch-layout" class="menu-btn secondary" type="button">
+        <i class="fa-solid fa-arrows-up-down-left-right" aria-hidden="true"></i><span data-i18n="touchLayout">Настроить кнопки управления</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="touch-layout-editor" hidden>
+    <div id="touch-layout-stage"></div>
+    <button id="touch-layout-expand" class="touch-layout-panel-toggle" type="button" aria-label="Показать панель настройки" data-i18n-aria-label="touchLayoutShow" hidden>
+      <i class="fa-solid fa-sliders" aria-hidden="true"></i>
+    </button>
+    <div class="touch-layout-toolbar">
+      <strong data-i18n="touchLayoutTitle">РАСКЛАДКА КНОПОК</strong>
+      <button id="touch-layout-collapse" class="touch-layout-panel-toggle" type="button" aria-label="Скрыть панель настройки" data-i18n-aria-label="touchLayoutHide">
+        <i class="fa-solid fa-chevron-up" aria-hidden="true"></i>
+      </button>
+      <span data-i18n="touchLayoutHint">Выберите режим, перетаскивайте кнопки и меняйте размер выбранной кнопки.</span>
+      <div class="touch-layout-modes" role="group" aria-label="Режим управления" data-i18n-aria-label="touchLayoutModesLabel">
+        <button class="menu-btn secondary touch-layout-mode is-active" type="button" data-layout-mode="walk" data-i18n="touchLayoutWalk">Пешком</button>
+        <button class="menu-btn secondary touch-layout-mode" type="button" data-layout-mode="vehicle" data-i18n="touchLayoutVehicle">Автомобиль</button>
+      </div>
+      <label class="touch-layout-size">
+        <span data-i18n="touchLayoutSize">Размер</span>
+        <input id="touch-layout-size" type="range" min="60" max="160" step="5" value="100">
+      </label>
+      <div class="touch-layout-actions">
+        <button id="touch-layout-cancel" class="menu-btn secondary" type="button" data-i18n="touchLayoutCancel">Отмена</button>
+        <button id="touch-layout-reset" class="menu-btn secondary" type="button" data-i18n="touchLayoutReset">По умолчанию</button>
+        <button id="touch-layout-save" class="menu-btn primary" type="button" data-i18n="touchLayoutSave">Сохранить</button>
+      </div>
+      <p id="touch-layout-status" role="alert" hidden></p>
     </div>
   </div>
 
@@ -491,7 +528,6 @@
     <div class="profile-stats">
       <div><span><i class="fa-solid fa-crosshairs label-icon" aria-hidden="true"></i><span data-i18n="profileKills">Сбито целей</span></span><b id="profile-kills">0</b></div>
       <div><span><span data-i18n="profileBalance">Баланс</span></span><b id="profile-money">$0</b></div>
-      <div><span><i class="fa-solid fa-wrench label-icon" aria-hidden="true"></i><span data-i18n="profileUpgrades">Улучшения</span></span><b id="profile-upgrades">0</b></div>
     </div>
     <div class="modal-actions profile-actions">
       <button id="profile-save-name" class="menu-btn primary"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i><span data-i18n="profileSaveName">Сохранить имя</span></button>
@@ -582,23 +618,23 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="js/firebase-config.js?v=20261218-1841"></script>
-<script src="js/config.js?v=20261218-2115"></script>
-<script src="js/armament.js?v=20261218-1923"></script>
-<script src="js/quests.js?v=20261218-1945"></script>
+<script src="js/config.js?v=20261218-2442"></script>
+<script src="js/armament.js?v=20261218-2145"></script>
+<script src="js/quests.js?v=20261218-2210"></script>
 <script src="js/shop.js?v=20261218-1937"></script>
 <script src="js/textures.js?v=20261218-1841"></script>
 <script src="js/audio.js?v=20261218-1945"></script>
-<script src="js/world.js?v=20261218-1841"></script>
+<script src="js/world.js?v=20261218-2330"></script>
 <script src="js/daynight.js?v=20261218-2010"></script>
 <script src="js/machinegun-model.js?v=20261218-1841"></script>
 <script src="js/zrk-launcher-model.js?v=20261218-1841"></script>
-<script src="js/strela10-model.js?v=20261218-1841"></script>
+<script src="js/strela10-model.js?v=20261218-2325"></script>
 <script src="js/pickup-model1.js?v=20261218-1841"></script>
 <script src="js/pickup-model2.js?v=20261218-1841"></script>
 <script src="js/pickup-model3.js?v=20261218-1841"></script>
-<script src="js/entities.js?v=20261218-1841"></script>
-<script src="js/hud.js?v=20261218-1937"></script>
-<script src="js/main.js?v=20261218-1841"></script>
-<script src="js/auth.js?v=20261218-2115"></script>
+<script src="js/entities.js?v=20261218-2325"></script>
+<script src="js/hud.js?v=20261218-2442"></script>
+<script src="js/main.js?v=20261218-2322"></script>
+<script src="js/auth.js?v=20261218-2145"></script>
 </body>
 </html>

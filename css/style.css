@@ -920,6 +920,12 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
 }
 
 .quest-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+.quest-notification {
+  display: inline-grid; width: 18px; height: 18px; place-items: center; flex: 0 0 auto;
+  border-radius: 50%; background: #57c96b; color: #102315; font-size: 13px;
+  font-weight: 900; line-height: 1;
+}
+.quest-notification[hidden] { display: none; }
 .quest-tab {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px;
   padding: 8px 12px; border: none; border-radius: 3px;
@@ -963,6 +969,7 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
 .quest-claim:hover:not(:disabled) { background: #ffffff; }
 .quest-claim:disabled { color: var(--text-dim); background: rgba(255, 255, 255, .06); cursor: default; }
 
+#touch-layout-setting { display: none; }
 .setting-row {
   display: flex; justify-content: space-between; align-items: center;
   margin-bottom: 14px; font-size: 13px; color: var(--text-main);
@@ -1288,6 +1295,7 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
 .fullscreen-panel .profile-actions { max-width: 760px; }
 .fullscreen-panel .profile-actions,
 .fullscreen-panel .support-actions { justify-content: flex-start; flex-wrap: wrap; }
+.fullscreen-panel .profile-user-id { max-width: 760px; }
 .fullscreen-panel .support-copy,
 .fullscreen-panel .donor-section,
 .fullscreen-panel .donor-note,
@@ -1473,9 +1481,61 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
 
 @media (max-width: 1024px) and (pointer: coarse) and (orientation: portrait) {
   #orientation-screen { display: grid; }
+  #touch-layout-setting { display: none; }
 }
 
 @media (pointer: coarse) and (orientation: landscape) {
+  #touch-layout-setting { display: flex; }
+  #btn-touch-layout { width: 100%; max-width: 760px; margin: 0 auto; }
+  #touch-layout-editor:not([hidden]) {
+    position: fixed; inset: 0; z-index: 80; display: block;
+    overflow: hidden; background: rgba(8, 10, 9, .88);
+    touch-action: none;
+  }
+  #touch-layout-stage { position: absolute; inset: 0; }
+  .touch-layout-item {
+    z-index: 1; cursor: grab; transform-origin: top left; touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .touch-layout-item.is-selected {
+    z-index: 2; outline: 2px solid var(--accent-sand); outline-offset: 2px;
+  }
+  .touch-layout-item[data-control-id="touch-joystick"] {
+    display: grid; place-items: center; border: 1px solid rgba(230, 227, 218, .35);
+    border-radius: 50%; background: rgba(20, 22, 21, .78);
+  }
+  .touch-layout-joystick-knob {
+    width: 42px; height: 42px; border: 1px solid rgba(230, 227, 218, .45);
+    border-radius: 50%; background: rgba(230, 227, 218, .22);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+  }
+  .touch-layout-toolbar {
+    position: absolute; z-index: 3; top: max(8px, env(safe-area-inset-top, 0px));
+    left: 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center; gap: 5px 12px; width: min(460px, calc(100vw - 112px));
+    padding: 8px 10px; border: 1px solid var(--hairline-strong); border-radius: 5px;
+    background: rgba(18, 20, 19, .94); box-shadow: 0 4px 16px rgba(0, 0, 0, .45);
+    pointer-events: auto;
+  }
+  .touch-layout-toolbar > strong { color: var(--accent-sand); font-size: 11px; }
+  .touch-layout-toolbar > span { grid-column: 1 / -1; color: var(--text-muted); font-size: 10px; }
+  .touch-layout-panel-toggle {
+    display: grid; width: 28px; height: 28px; place-items: center;
+    border: 1px solid var(--hairline-strong); border-radius: 3px;
+    color: var(--text-main); background: var(--bg-card); font-size: 10px;
+  }
+  #touch-layout-expand:not([hidden]) {
+    position: absolute; z-index: 4; top: max(8px, env(safe-area-inset-top, 0px)); left: 8px;
+  }
+  .touch-layout-modes { display: flex; gap: 5px; }
+  .touch-layout-modes .menu-btn { min-height: 28px; padding: 5px 8px; font-size: 9px; }
+  .touch-layout-mode.is-active { color: #141615; background: var(--accent-sand); }
+  .touch-layout-size { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 10px; }
+  .touch-layout-size input { width: 92px; }
+  .touch-layout-actions { display: flex; justify-content: flex-end; gap: 6px; }
+  .touch-layout-actions .menu-btn { min-height: 30px; padding: 6px 9px; font-size: 9px; }
+  #touch-layout-status { grid-column: 1 / -1; color: #f0a29b; font-size: 10px; }
+
   #controls-hint {
     bottom: 62px; left: 112px; max-width: min(340px, calc(100vw - 230px));
     padding: 6px 8px; font-size: 10px;
@@ -1512,6 +1572,12 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
     background: rgba(122, 39, 35, .68); font-size: 19px;
   }
   .touch-fire span { font-size: 8px; font-weight: 700; }
+  .touch-jump {
+    left: 128px; bottom: 18px; width: 52px; height: 52px;
+    gap: 2px; border-radius: 50%; border-color: rgba(108, 157, 111, .7);
+    background: rgba(39, 78, 45, .78); font-size: 17px;
+  }
+  .touch-jump span { font-size: 7px; font-weight: 800; }
   .touch-reload { right: 90px; bottom: 18px; width: 52px; height: 52px; border-radius: 50%; font-size: 17px; }
   .touch-zoom { right: 150px; bottom: 18px; width: 52px; height: 52px; border-radius: 50%; font-size: 16px; }
   .touch-zoom[aria-pressed="true"] { border-color: var(--accent-sand); color: var(--accent-sand); background: rgba(74, 58, 26, .72); }
@@ -1652,15 +1718,16 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   .ammo-selection-panel { max-height: 88vh; max-height: 88dvh; }
   .ammo-selection-actions .menu-btn { padding: 8px; font-size: 10px; letter-spacing: 0.04em; }
   #panel-profile {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: "title title" "account stats" "name stats" "feedback stats" "actions actions";
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "title" "account" "uid" "name" "feedback" "stats" "actions";
     align-content: start; align-items: start; gap: 6px 12px;
   }
   #panel-profile > h2 { grid-area: title; width: 100%; margin: 0 auto 2px; }
   #panel-profile > .profile-account { grid-area: account; margin: 0; padding: 8px 10px; gap: 8px; }
+  #panel-profile > .profile-user-id { grid-area: uid; width: 100%; margin: 0; }
   #panel-profile > .profile-name-field { grid-area: name; margin: 0; gap: 4px; }
   #panel-profile > .profile-account-feedback { grid-area: feedback; min-height: 0; margin: 0; }
-  #panel-profile > .profile-stats { grid-area: stats; gap: 6px; align-self: stretch; }
+  #panel-profile > .profile-stats { grid-area: stats; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-self: stretch; }
   #panel-profile .profile-stats > div { padding: 8px 10px; font-size: 12px; }
   #panel-profile > .profile-actions { grid-area: actions; margin: 0; gap: 8px; justify-content: center; }
   #panel-profile .profile-actions .menu-btn { flex: 0 1 auto; min-height: 34px; padding: 7px 10px; font-size: 10px; }
@@ -1762,7 +1829,7 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
     flex: 0 0 auto; margin-bottom: 8px; padding-bottom: 5px;
     font-size: 16px; letter-spacing: 0.04em;
   }
-  #overlay.has-window-screen #panel-settings,
+  #overlay.has-window-screen #panel-settings { overflow-y: auto; }
   #overlay.has-window-screen #panel-inventory { overflow: hidden; }
   .screen-back { top: 7px; left: 8px; min-height: 32px; padding: 6px 9px; font-size: 9px; }
 
@@ -1901,6 +1968,14 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   .shift-results-list .shift-results-earnings { margin-top: 4px; font-size: 13px; }
   .shift-results-list .shift-results-earnings dd { font-size: 16px; }
   .shift-results-card .menu-btn { width: 100%; min-width: 0; min-height: 34px; padding: 8px 12px; font-size: 10px; }
+}
+
+#overlay.has-window-screen #panel-profile.fullscreen-panel {
+  position: relative; inset: auto; align-self: center; flex: 0 1 auto;
+  width: min(520px, calc(100vw - 28px)); height: auto; min-height: 0;
+  max-height: min(90dvh, 700px); overflow-y: auto;
+  padding: 60px 22px 22px; border: 1px solid var(--hairline); border-radius: 4px;
+  background: var(--bg-panel); box-shadow: 0 16px 40px rgba(0, 0, 0, .55);
 }
 
 @media (prefers-reduced-motion: reduce) {

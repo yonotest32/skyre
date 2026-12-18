@@ -10,8 +10,7 @@ window.PVO = window.PVO || {};
     { type: 'waves', icon: 'fa-water', goals: [2, 3, 4, 5, 6, 8, 10, 12, 15, 20] },
     { type: 'earnings', icon: 'fa-coins', goals: [1500, 2500, 3500, 5000, 7000, 10000, 15000, 20000, 30000, 40000] },
     { type: 'missions', icon: 'fa-flag-checkered', goals: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
-    { type: 'attack', icon: 'fa-bullseye', goals: [1, 2, 3, 4, 5, 6, 8, 10, 15, 20] },
-    { type: 'purchases', icon: 'fa-cart-shopping', goals: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }
+    { type: 'attack', icon: 'fa-bullseye', goals: [1, 2, 3, 4, 5, 6, 8, 10, 15, 20] }
   ];
   const tasks = taskGroups.flatMap(group => group.goals.map((goal, index) => ({
     id: `${group.type}-${goal}`,
@@ -28,6 +27,7 @@ window.PVO = window.PVO || {};
   const root = document.getElementById('panel-quests');
   const list = document.getElementById('quest-list');
   const timer = document.getElementById('quest-timer');
+  const notification = document.getElementById('quests-notification');
   const tabs = Array.from(document.querySelectorAll('.quest-tab'));
   let selectedPeriod = 'daily';
 
@@ -52,8 +52,7 @@ window.PVO = window.PVO || {};
         waves: Number.isFinite(metrics.waves) ? Math.max(0, metrics.waves) : 0,
         earnings: Number.isFinite(metrics.earnings) ? Math.max(0, metrics.earnings) : 0,
         missions: Number.isFinite(metrics.missions) ? Math.max(0, metrics.missions) : 0,
-        attack: Number.isFinite(metrics.attack) ? Math.max(0, metrics.attack) : 0,
-        purchases: Number.isFinite(metrics.purchases) ? Math.max(0, metrics.purchases) : 0
+        attack: Number.isFinite(metrics.attack) ? Math.max(0, metrics.attack) : 0
       },
       daily: state.daily || null,
       weekly: state.weekly || null
@@ -68,34 +67,50 @@ window.PVO = window.PVO || {};
         : []);
   }
 
-  function drawTask(period) {
+  function isTaskAvailable(task) {
+    return !!task && (task.type !== 'attack' ||
+      !PVO.profile.settings || PVO.profile.settings.difficulty !== 'easy');
+  }
+
+  function drawTask(period, reservedIds = new Set()) {
     const state = PVO.profile.questState;
-    const excluded = new Set(activeIds(period));
-    let candidates = state.deck.filter(id => !excluded.has(id));
+    const excluded = new Set([...activeIds(period), ...reservedIds]);
+    let candidates = state.deck.filter(id =>
+      !excluded.has(id) && isTaskAvailable(taskById.get(id))
+    );
     if (!candidates.length) {
-      state.deck = shuffle(tasks.filter(task => !excluded.has(task.id)).map(task => task.id));
+      state.deck = shuffle(tasks
+        .filter(task => isTaskAvailable(task) && !excluded.has(task.id))
+        .map(task => task.id));
       candidates = state.deck;
     }
     const id = candidates[0];
+    if (!id) throw new Error('No available quests to assign');
     state.deck.splice(state.deck.indexOf(id), 1);
     return taskById.get(id);
   }
 
+  function createQuest(task) {
+    const metrics = PVO.profile.questState.metrics;
+    const minimum = 1500 + task.tier * 220;
+    const maximum = Math.min(4000, minimum + 500);
+    return {
+      id: task.id,
+      startValue: metrics[task.type],
+      reward: minimum + Math.floor(Math.random() * (maximum - minimum + 1)),
+      claimed: false
+    };
+  }
+
   function createPeriod(period, now) {
     const state = PVO.profile.questState;
-    const metrics = state.metrics;
     const { duration, count } = periodConfig[period];
     const quests = [];
+    const reservedIds = new Set();
     for (let index = 0; index < count; index++) {
-      const task = drawTask(period);
-      const minimum = 1500 + task.tier * 220;
-      const maximum = Math.min(4000, minimum + 500);
-      quests.push({
-        id: task.id,
-        startValue: metrics[task.type],
-        reward: minimum + Math.floor(Math.random() * (maximum - minimum + 1)),
-        claimed: false
-      });
+      const task = drawTask(period, reservedIds);
+      reservedIds.add(task.id);
+      quests.push(createQuest(task));
     }
     state[period] = { expiresAt: now + duration, quests };
   }
@@ -107,9 +122,28 @@ window.PVO = window.PVO || {};
       const valid = record && Number.isFinite(record.expiresAt) &&
         Array.isArray(record.quests) &&
         record.quests.length === periodConfig[period].count &&
-        record.quests.every(quest => quest && taskById.has(quest.id) &&
+        record.quests.every(quest => quest && typeof quest.id === 'string' &&
           Number.isFinite(quest.startValue) && Number.isFinite(quest.reward));
-      if (!valid || record.expiresAt <= now) createPeriod(period, now);
+      if (!valid || record.expiresAt <= now) {
+        createPeriod(period, now);
+        return;
+      }
+
+      const reservedIds = new Set(record.quests.flatMap(quest => {
+        const task = taskById.get(quest.id);
+        if (!isTaskAvailable(task) &&
+            !(task && (quest.claimed || currentProgress(quest) >= task.goal))) return [];
+        return task ? [task.id] : [];
+      }));
+      record.quests = record.quests.map(quest => {
+        const task = taskById.get(quest.id);
+        const canKeepUnavailableTask = task &&
+          (quest.claimed || currentProgress(quest) >= task.goal);
+        if (isTaskAvailable(task) || canKeepUnavailableTask) return quest;
+        const replacement = drawTask(period, reservedIds);
+        reservedIds.add(replacement.id);
+        return createQuest(replacement);
+      });
     });
   }
 
@@ -122,12 +156,25 @@ window.PVO = window.PVO || {};
     createState();
     ensurePeriods(Date.now());
     if (previousState !== JSON.stringify(PVO.profile.questState)) save();
+    updateNotification();
   }
 
   function currentProgress(quest) {
     const task = taskById.get(quest.id);
     const value = PVO.profile.questState.metrics[task.type] - quest.startValue;
     return Math.min(task.goal, Math.max(0, value));
+  }
+
+  function updateNotification() {
+    if (!notification) return;
+    const hasUnclaimedReward = Object.keys(periodConfig).some(period => {
+      const record = PVO.profile.questState[period];
+      return record && Array.isArray(record.quests) && record.quests.some(quest =>
+        quest && !quest.claimed && taskById.has(quest.id) &&
+        currentProgress(quest) >= taskById.get(quest.id).goal
+      );
+    });
+    notification.hidden = !hasUnclaimedReward;
   }
 
   function formatTime(milliseconds, period) {
@@ -148,7 +195,12 @@ window.PVO = window.PVO || {};
     timer.textContent = formatTime(record.expiresAt - now, selectedPeriod);
   }
 
+  function isPanelVisible() {
+    return !root.hidden && root.style.display !== 'none';
+  }
+
   function render() {
+    updateNotification();
     const period = PVO.profile.questState[selectedPeriod];
     const locale = { ru: 'ru-RU', ua: 'uk-UA', en: 'en-US' }[PVO.profile.settings.language] || 'ru-RU';
     list.replaceChildren();
@@ -231,7 +283,8 @@ window.PVO = window.PVO || {};
     if (expired) {
       ensurePeriods(now);
       save();
-      if (root.style.display === 'block') render();
+      updateNotification();
+      if (isPanelVisible()) render();
     }
     updateTimer(now);
   }, 1000);
@@ -239,12 +292,13 @@ window.PVO = window.PVO || {};
   PVO.quests = {
     activateProfile,
     render,
-    addProgress(type, amount, syncServer = true) {
+    addProgress(type, amount) {
       const metrics = PVO.profile.questState.metrics;
       if (!Object.prototype.hasOwnProperty.call(metrics, type) || !Number.isFinite(amount) || amount <= 0) return;
       metrics[type] += amount;
       save();
-      if (root.style.display === 'block') render();
+      updateNotification();
+      if (isPanelVisible()) render();
     }
   };
 })(window.PVO);
