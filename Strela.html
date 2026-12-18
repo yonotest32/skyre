@@ -1,0 +1,2234 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>9А35М2 «Стрела-10М2» — 3D (Three.js)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #2b2e31;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      color: #e6e9ec;
+      user-select: none;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    #hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      width: 274px;
+      background: rgba(24, 27, 30, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+      z-index: 10;
+    }
+    #hud.collapsed .hud-body { display: none; }
+    .hud-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    #hud.collapsed .hud-header { margin-bottom: 0; }
+    .title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      color: #dfe6d2;
+    }
+    .subtitle {
+      font-size: 10px;
+      color: #9ba2a8;
+      margin-top: 2px;
+    }
+    .toggle-btn {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #dfe4e8;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+    }
+    .toggle-btn:hover { background: rgba(255, 255, 255, 0.16); }
+
+    .ctrl-group { margin-bottom: 10px; }
+    .ctrl-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #c2c8ce;
+      margin-bottom: 4px;
+    }
+    .ctrl-val { color: #b8c98a; font-variant-numeric: tabular-nums; font-weight: 600; }
+    input[type="range"] {
+      width: 100%;
+      height: 5px;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 3px;
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #9eb36b;
+      border: 2px solid #20241b;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+    }
+
+    .ammo-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(0,0,0,0.28);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 7px;
+      padding: 6px 9px;
+      margin-bottom: 10px;
+      font-size: 11px;
+    }
+    .pips { display: flex; gap: 5px; }
+    .pip {
+      width: 16px;
+      height: 10px;
+      border-radius: 2px;
+      background: #7c9648;
+      border: 1px solid #b5cc7e;
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .pip.empty {
+      background: #2c2f33;
+      border-color: #494e54;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .btn {
+      padding: 8px 6px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #eef2f5;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.08s;
+    }
+    .btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .btn:active { transform: translateY(1px); }
+    .btn-fire {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, #b85322, #8f3214);
+      border-color: rgba(255, 160, 100, 0.45);
+      padding: 9px;
+      font-size: 12px;
+      letter-spacing: 0.3px;
+    }
+    .btn-fire:hover { background: linear-gradient(135deg, #cf622b, #a63d1b); }
+    .btn-pkm {
+      background: rgba(164, 134, 62, 0.28);
+      border-color: rgba(214, 181, 95, 0.38);
+    }
+    .btn-pkm:hover { background: rgba(188, 155, 72, 0.4); }
+
+    .cam-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      margin-top: 6px;
+    }
+    .cam-btn {
+      padding: 5px 2px;
+      font-size: 10px;
+      border-radius: 5px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.06);
+      color: #cfd5da;
+      cursor: pointer;
+    }
+    .cam-btn:hover, .cam-btn.active {
+      background: rgba(158, 179, 107, 0.28);
+      border-color: rgba(158, 179, 107, 0.55);
+      color: #eef5dc;
+    }
+
+    .check-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 8px;
+      font-size: 11px;
+      color: #bac0c6;
+    }
+    .check-row label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+    .hint {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      color: rgba(220, 226, 232, 0.65);
+      background: rgba(20, 22, 25, 0.48);
+      padding: 5px 12px;
+      border-radius: 99px;
+      border: 1px solid rgba(255,255,255,0.08);
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    #err {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #1f2225;
+      color: #f3c4b8;
+      padding: 32px;
+      font-size: 15px;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      z-index: 99;
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="hud">
+    <div class="hud-header">
+      <div>
+        <div class="title">ЗРК «СТРЕЛА-10М2»</div>
+        <div class="subtitle">9А35М2 · Шасси МТ-ЛБ · 9М37М</div>
+      </div>
+      <button class="toggle-btn" id="toggleHud" title="Свернуть/развернуть">−</button>
+    </div>
+
+    <div class="hud-body">
+      <div class="ammo-row">
+        <span>Ракеты 9М37М:</span>
+        <div class="pips" id="pips">
+          <div class="pip"></div>
+          <div class="pip"></div>
+          <div class="pip"></div>
+          <div class="pip"></div>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>Поворот башни (A/D)</span><span class="ctrl-val" id="yawVal">0°</span></div>
+        <input type="range" id="yawSlider" min="-180" max="180" value="0" step="1">
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>Угол ПУ (W/S)</span><span class="ctrl-val" id="pitchVal">4°</span></div>
+        <input type="range" id="pitchSlider" min="-5" max="80" value="4" step="1">
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>Поворот ПКМ</span><span class="ctrl-val" id="pkmVal">0°</span></div>
+        <input type="range" id="pkmSlider" min="-60" max="60" value="0" step="1">
+      </div>
+      <div class="ctrl-group">
+        <div class="ctrl-label"><span>Ход / гусеницы</span><span class="ctrl-val" id="speedVal">Стоп</span></div>
+        <input type="range" id="speedSlider" min="-1" max="1" value="0" step="0.05">
+      </div>
+
+      <div class="btn-grid">
+        <button class="btn btn-fire" id="fireBtn">🚀 ПУСК РАКЕТЫ (Space)</button>
+        <button class="btn btn-pkm" id="pkmBtn">🔥 ПКМ очередь (F)</button>
+        <button class="btn" id="reloadBtn">↻ Перезарядка (R)</button>
+      </div>
+
+      <div class="cam-row">
+        <button class="cam-btn active" data-cam="hero">3/4</button>
+        <button class="cam-btn" data-cam="front">Фронт</button>
+        <button class="cam-btn" data-cam="turret">ПУ</button>
+        <button class="cam-btn" data-cam="rear">Тылом</button>
+      </div>
+
+      <div class="check-row">
+        <label><input type="checkbox" id="autoRotateChk"> Автообзор</label>
+        <label><input type="checkbox" id="soundChk" checked> Звук</label>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint">ЛКМ — вращение · Колесо — зум · ПКМ — сдвиг · WASD — башня/ПУ · Space — пуск · F — ПКМ · R — перезарядка</div>
+  <div id="err">Не удалось загрузить Three.js или WebGL недоступен. Проверьте подключение к интернету.</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // Проверка доступности WebGL
+    const testCanvas = document.createElement('canvas');
+    if (!testCanvas.getContext('webgl2') && !testCanvas.getContext('webgl')) {
+      document.getElementById('err').style.display = 'flex';
+      throw new Error('WebGL unavailable');
+    }
+
+    // ------------------------------------------------------------------
+    // 1. РЕНДЕРЕР, СЦЕНА, СТУДИЙНЫЙ СЕРЫЙ ФОН И ОКРУЖЕНИЕ
+    // ------------------------------------------------------------------
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+
+    // Лёгкий процедурный градиентный фон (красивый серый ангар в духе референса)
+    function makeStudioBackdrop() {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const g = c.getContext('2d');
+      const grad = g.createRadialGradient(256, 210, 40, 256, 256, 360);
+      grad.addColorStop(0.0, '#5a5f64');
+      grad.addColorStop(0.42, '#404448');
+      grad.addColorStop(0.82, '#282b2e');
+      grad.addColorStop(1.0, '#1e2022');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 512, 512);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+    scene.background = makeStudioBackdrop();
+    scene.fog = new THREE.Fog('#2b2e31', 20, 62);
+
+    // Простая процедурная карта отражений (без внешних HDR)
+    {
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const envScene = new THREE.Scene();
+      envScene.background = new THREE.Color('#3b3f42');
+      const topPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(24, 24),
+        new THREE.MeshBasicMaterial({ color: '#c8d0d6', side: THREE.DoubleSide })
+      );
+      topPanel.position.set(0, 10, 0);
+      topPanel.rotation.x = Math.PI / 2;
+      envScene.add(topPanel);
+      const keyPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(14, 8),
+        new THREE.MeshBasicMaterial({ color: '#fff1dc', side: THREE.DoubleSide })
+      );
+      keyPanel.position.set(9, 6, 8);
+      keyPanel.lookAt(0, 0, 0);
+      envScene.add(keyPanel);
+      const rimPanel = new THREE.Mesh(
+        new THREE.PlaneGeometry(14, 8),
+        new THREE.MeshBasicMaterial({ color: '#8aa4c2', side: THREE.DoubleSide })
+      );
+      rimPanel.position.set(-10, 5, -8);
+      rimPanel.lookAt(0, 0, 0);
+      envScene.add(rimPanel);
+      scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+      pmrem.dispose();
+    }
+
+    const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 160);
+    camera.position.set(5.6, 2.35, 5.25);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 1.38, -0.05);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 2.6;
+    controls.maxDistance = 18.0;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.update();
+
+    // Освещение студии
+    const hemiLight = new THREE.HemisphereLight('#c4ced6', '#33362f', 0.9);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight('#fff4e0', 2.45);
+    keyLight.position.set(8.5, 11.0, 7.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 2;
+    keyLight.shadow.camera.far = 30;
+    const sc = 5.4;
+    keyLight.shadow.camera.left = -sc;
+    keyLight.shadow.camera.right = sc;
+    keyLight.shadow.camera.top = sc;
+    keyLight.shadow.camera.bottom = -sc;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.normalBias = 0.025;
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight('#9ab2cc', 0.95);
+    fillLight.position.set(-7.5, 5.2, -5.5);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight('#d8e2eb', 0.65);
+    rimLight.position.set(-3.0, 7.5, 9.0);
+    scene.add(rimLight);
+
+    // ------------------------------------------------------------------
+    // 2. ЛЁГКИЕ ПРОЦЕДУРНЫЕ ТЕКСТУРЫ (128x128 / 256x256, НЕ 4K)
+    // ------------------------------------------------------------------
+    function seededRand(seed) {
+      let s = seed >>> 0;
+      return () => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    function createArmorTextures() {
+      const size = 256;
+      const col = document.createElement('canvas');
+      col.width = size; col.height = size;
+      const ctx = col.getContext('2d');
+
+      const bump = document.createElement('canvas');
+      bump.width = size; bump.height = size;
+      const bctx = bump.getContext('2d');
+
+      // Базовая советская олива 4БО
+      ctx.fillStyle = '#535b3d';
+      ctx.fillRect(0, 0, size, size);
+      bctx.fillStyle = '#808080';
+      bctx.fillRect(0, 0, size, size);
+
+      const rand = seededRand(42);
+
+      // Лёгкая пятнистость краски
+      for (let i = 0; i < 420; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const r = 6 + rand() * 24;
+        const shade = rand() > 0.5 ? 'rgba(98,108,72,0.09)' : 'rgba(48,54,36,0.11)';
+        ctx.fillStyle = shade;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Вертикальные потёки пыли/грязи
+      for (let i = 0; i < 95; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const h = 14 + rand() * 58;
+        ctx.fillStyle = rand() > 0.45 ? 'rgba(62,56,42,0.11)' : 'rgba(130,126,102,0.08)';
+        ctx.fillRect(x, y, 1 + rand() * 3, h);
+      }
+
+      // Лёгкие сварные швы и панельные линии
+      ctx.strokeStyle = 'rgba(30,34,22,0.34)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(2, 2, size - 4, size - 4);
+      ctx.beginPath();
+      ctx.moveTo(0, size * 0.5); ctx.lineTo(size, size * 0.5);
+      ctx.moveTo(size * 0.5, 0); ctx.lineTo(size * 0.5, size);
+      ctx.stroke();
+
+      bctx.strokeStyle = '#404040';
+      bctx.lineWidth = 3;
+      bctx.strokeRect(2, 2, size - 4, size - 4);
+
+      // Мелкие царапины до металла и заклёпки
+      for (let i = 0; i < 85; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const dx = (rand() - 0.5) * 14;
+        const dy = (rand() - 0.5) * 10;
+        ctx.strokeStyle = 'rgba(145,152,132,0.22)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(x, y); ctx.lineTo(x + dx, y + dy);
+        ctx.stroke();
+        bctx.strokeStyle = '#a0a0a0';
+        bctx.beginPath();
+        bctx.moveTo(x, y); bctx.lineTo(x + dx, y + dy);
+        bctx.stroke();
+      }
+
+      for (let i = 16; i < size; i += 32) {
+        const drawRivet = (rx, ry) => {
+          ctx.fillStyle = 'rgba(32,36,24,0.5)';
+          ctx.beginPath(); ctx.arc(rx + 1, ry + 1, 2, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(104,114,76,0.65)';
+          ctx.beginPath(); ctx.arc(rx, ry, 1.8, 0, Math.PI * 2); ctx.fill();
+          bctx.fillStyle = '#cfcfcf';
+          bctx.beginPath(); bctx.arc(rx, ry, 2, 0, Math.PI * 2); bctx.fill();
+        };
+        drawRivet(i, 8);
+        drawRivet(i, size - 8);
+        drawRivet(8, i);
+        drawRivet(size - 8, i);
+      }
+
+      // Лёгкий шум зерна
+      for (let i = 0; i < 1600; i++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,240,0.035)' : 'rgba(15,15,10,0.05)';
+        ctx.fillRect(x, y, 2, 2);
+        bctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+        bctx.fillRect(x, y, 2, 2);
+      }
+
+      const map = new THREE.CanvasTexture(col);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(2, 2);
+
+      const bumpMap = new THREE.CanvasTexture(bump);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(2, 2);
+
+      return { map, bumpMap };
+    }
+
+    function createDarkDustArmorTexture() {
+      const size = 256;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 0, size);
+      grad.addColorStop(0.0, '#4c5439');
+      grad.addColorStop(0.55, '#464d36');
+      grad.addColorStop(1.0, '#3e3d31');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      const rand = seededRand(101);
+      for (let i = 0; i < 500; i++) {
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(92,84,66,0.12)' : 'rgba(30,32,24,0.14)';
+        ctx.fillRect(rand() * size, rand() * size, 3 + rand() * 8, 6 + rand() * 20);
+      }
+      ctx.strokeStyle = 'rgba(26,28,22,0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(size * 0.5, 0); ctx.lineTo(size * 0.5, size);
+      ctx.stroke();
+
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      return map;
+    }
+
+    function createCapXTexture() {
+      const size = 128;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+
+      ctx.fillStyle = '#5c6445';
+      ctx.fillRect(0, 0, size, size);
+
+      // Четыре треугольные грани X-крышки
+      const tris = [
+        { pts: [[0,0],[128,0],[64,64]], col: '#697250' },
+        { pts: [[128,0],[128,128],[64,64]], col: '#555d40' },
+        { pts: [[128,128],[0,128],[64,64]], col: '#474f35' },
+        { pts: [[0,128],[0,0],[64,64]], col: '#5c6545' },
+      ];
+      tris.forEach(t => {
+        ctx.fillStyle = t.col;
+        ctx.beginPath();
+        ctx.moveTo(t.pts[0][0], t.pts[0][1]);
+        ctx.lineTo(t.pts[1][0], t.pts[1][1]);
+        ctx.lineTo(t.pts[2][0], t.pts[2][1]);
+        ctx.closePath();
+        ctx.fill();
+      });
+
+      // Тёмный рельефный крест
+      ctx.strokeStyle = 'rgba(25,28,19,0.75)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(4, 4); ctx.lineTo(124, 124);
+      ctx.moveTo(124, 4); ctx.lineTo(4, 124);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(130,140,104,0.45)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(8, 2); ctx.lineTo(126, 120);
+      ctx.moveTo(120, 2); ctx.lineTo(2, 120);
+      ctx.stroke();
+
+      // Рамка и заклёпки
+      ctx.strokeStyle = 'rgba(28,31,22,0.85)';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, 120, 120);
+
+      // Центральная заглушка
+      ctx.fillStyle = '#2d3124';
+      ctx.beginPath(); ctx.arc(64, 64, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#4c523c';
+      ctx.beginPath(); ctx.arc(64, 64, 4.5, 0, Math.PI * 2); ctx.fill();
+
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      return map;
+    }
+
+    function createTrackTexture() {
+      const size = 128;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#292c2a';
+      ctx.fillRect(0, 0, size, size);
+      const rand = seededRand(77);
+      for (let i = 0; i < 360; i++) {
+        ctx.fillStyle = rand() > 0.72 ? 'rgba(142,146,144,0.28)' : 'rgba(62,56,46,0.24)';
+        ctx.fillRect(rand() * size, rand() * size, 3 + rand() * 8, 2 + rand() * 6);
+      }
+      ctx.strokeStyle = 'rgba(175,180,178,0.25)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(10, 10, 108, 108);
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      return map;
+    }
+
+    function createWoodTexture() {
+      const size = 128;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#7e3a20';
+      ctx.fillRect(0, 0, size, size);
+      const rand = seededRand(19);
+      for (let y = 0; y < size; y += 2) {
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(56,22,10,0.28)' : 'rgba(165,86,44,0.2)';
+        ctx.fillRect(0, y, size, 2 + rand() * 2);
+      }
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      return map;
+    }
+
+    function createRadarTexture() {
+      const size = 256;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createRadialGradient(118, 108, 12, 128, 128, 128);
+      grad.addColorStop(0, '#6a7454');
+      grad.addColorStop(0.7, '#515a3f');
+      grad.addColorStop(1, '#39402c');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      ctx.strokeStyle = 'rgba(28,32,22,0.5)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(0, 128); ctx.lineTo(256, 128); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(128, 0); ctx.lineTo(128, 256); ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(128, 128, 114, 0, Math.PI * 2); ctx.stroke();
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      return map;
+    }
+
+    function createRubberTexture() {
+      const size = 128;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#202221';
+      ctx.fillRect(0, 0, size, size);
+      const rand = seededRand(88);
+      for (let i = 0; i < 400; i++) {
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(72,68,58,0.16)' : 'rgba(12,12,12,0.3)';
+        ctx.fillRect(rand() * size, rand() * size, 2 + rand() * 5, 2 + rand() * 5);
+      }
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      return map;
+    }
+
+    function createGlassTexture() {
+      const size = 128;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, size, size);
+      grad.addColorStop(0, '#364147');
+      grad.addColorStop(0.45, '#1b2226');
+      grad.addColorStop(0.65, '#3b464a');
+      grad.addColorStop(1, '#12171a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+      ctx.strokeStyle = 'rgba(200,220,230,0.22)';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(14, 118); ctx.lineTo(100, 12); ctx.stroke();
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      return map;
+    }
+
+    function createSmokeTexture() {
+      const size = 128;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+      g.addColorStop(0.0, 'rgba(255,255,255,0.95)');
+      g.addColorStop(0.35, 'rgba(240,238,230,0.75)');
+      g.addColorStop(0.7, 'rgba(205,205,200,0.28)');
+      g.addColorStop(1.0, 'rgba(180,180,180,0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      return map;
+    }
+
+    function createFloorTexture() {
+      const size = 256;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(128, 128, 18, 128, 128, 128);
+      g.addColorStop(0, '#3e4246');
+      g.addColorStop(0.55, '#303337');
+      g.addColorStop(1, '#26292c');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      const rand = seededRand(12);
+      for (let i = 0; i < 1100; i++) {
+        ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.02)' : 'rgba(0,0,0,0.04)';
+        ctx.fillRect(rand() * size, rand() * size, 2, 2);
+      }
+      const map = new THREE.CanvasTexture(c);
+      map.colorSpace = THREE.SRGBColorSpace;
+      return map;
+    }
+
+    const armorTex = createArmorTextures();
+    const darkArmorTex = createDarkDustArmorTexture();
+    const capXTex = createCapXTexture();
+    const trackTex = createTrackTexture();
+    const woodTex = createWoodTexture();
+    const radarTex = createRadarTexture();
+    const rubberTex = createRubberTexture();
+    const glassTex = createGlassTexture();
+    const smokeTex = createSmokeTexture();
+    const floorTex = createFloorTexture();
+
+    // Материалы
+    const matOlive = new THREE.MeshStandardMaterial({
+      map: armorTex.map,
+      bumpMap: armorTex.bumpMap,
+      bumpScale: 0.015,
+      roughness: 0.68,
+      metalness: 0.18
+    });
+    const matOliveDark = new THREE.MeshStandardMaterial({
+      map: darkArmorTex,
+      bumpMap: armorTex.bumpMap,
+      bumpScale: 0.015,
+      roughness: 0.76,
+      metalness: 0.22
+    });
+    const matOliveLight = new THREE.MeshStandardMaterial({
+      color: '#636c49',
+      map: armorTex.map,
+      roughness: 0.64,
+      metalness: 0.16
+    });
+    const matCapX = new THREE.MeshStandardMaterial({
+      map: capXTex,
+      roughness: 0.65,
+      metalness: 0.2
+    });
+    const matRadar = new THREE.MeshStandardMaterial({
+      map: radarTex,
+      roughness: 0.6,
+      metalness: 0.26,
+      side: THREE.DoubleSide
+    });
+    const matSteel = new THREE.MeshStandardMaterial({
+      color: '#4e5252',
+      roughness: 0.48,
+      metalness: 0.72
+    });
+    const matSteelBright = new THREE.MeshStandardMaterial({
+      color: '#888c8c',
+      roughness: 0.36,
+      metalness: 0.85
+    });
+    const matGunmetal = new THREE.MeshStandardMaterial({
+      color: '#2d302f',
+      roughness: 0.46,
+      metalness: 0.78
+    });
+    const matTrack = new THREE.MeshStandardMaterial({
+      map: trackTex,
+      roughness: 0.56,
+      metalness: 0.68
+    });
+    const matRubber = new THREE.MeshStandardMaterial({
+      map: rubberTex,
+      roughness: 0.9,
+      metalness: 0.05
+    });
+    const matWood = new THREE.MeshStandardMaterial({
+      map: woodTex,
+      roughness: 0.62,
+      metalness: 0.06
+    });
+    const matGlass = new THREE.MeshStandardMaterial({
+      map: glassTex,
+      roughness: 0.12,
+      metalness: 0.6,
+      transparent: true,
+      opacity: 0.92
+    });
+    const matLamp = new THREE.MeshStandardMaterial({
+      color: '#f2ecd6',
+      emissive: '#ffdca0',
+      emissiveIntensity: 0.35,
+      roughness: 0.15,
+      metalness: 0.2
+    });
+    const matTailLight = new THREE.MeshStandardMaterial({
+      color: '#9c2418',
+      emissive: '#6e1008',
+      emissiveIntensity: 0.35,
+      roughness: 0.28
+    });
+
+    // Студийный пол + мягкая контактная тень
+    const floor = new THREE.Mesh(
+      new THREE.CircleGeometry(28, 64),
+      new THREE.MeshStandardMaterial({
+        map: floorTex,
+        roughness: 0.88,
+        metalness: 0.06
+      })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // ------------------------------------------------------------------
+    // 3. ХЕЛПЕРЫ ГЕОМЕТРИИ
+    // ------------------------------------------------------------------
+    function addBox(parent, w, h, d, x, y, z, mat, rx = 0, ry = 0, rz = 0) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, rz);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      parent.add(m);
+      return m;
+    }
+
+    function addCyl(parent, rt, rb, h, seg, x, y, z, mat, rx = 0, ry = 0, rz = 0) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, rz);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      parent.add(m);
+      return m;
+    }
+
+    function mergeSimpleGeometries(geoms) {
+      const nonIndexed = geoms.map(g => (g.index ? g.toNonIndexed() : g.clone()));
+      let totalVerts = 0;
+      nonIndexed.forEach(g => { totalVerts += g.attributes.position.count; });
+      const pos = new Float32Array(totalVerts * 3);
+      const nor = new Float32Array(totalVerts * 3);
+      const uvs = new Float32Array(totalVerts * 2);
+      let offset = 0;
+      nonIndexed.forEach(g => {
+        const p = g.attributes.position.array;
+        pos.set(p, offset * 3);
+        if (g.attributes.normal) nor.set(g.attributes.normal.array, offset * 3);
+        if (g.attributes.uv) uvs.set(g.attributes.uv.array, offset * 2);
+        offset += g.attributes.position.count;
+        g.dispose();
+      });
+      const out = new THREE.BufferGeometry();
+      out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      out.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      return out;
+    }
+
+    // ------------------------------------------------------------------
+    // 4. КОРЕНЬ МОДЕЛИ И КОРПУС МТ-ЛБ (+Z ВПЕРЁД, +X ЛЕВО, -X ПРАВО)
+    // ------------------------------------------------------------------
+    const vehicleRoot = new THREE.Group();
+    scene.add(vehicleRoot);
+
+    const chassisGroup = new THREE.Group();
+    vehicleRoot.add(chassisGroup);
+
+    // Основная броневанна МТ-ЛБ (ширина 2.08 м, форма Extrude по профилю Z-Y)
+    {
+      const s = new THREE.Shape();
+      s.moveTo(-2.90, 0.72);
+      s.lineTo(-2.30, 0.42);
+      s.lineTo( 2.12, 0.42);
+      s.lineTo( 3.04, 1.09); // острый носовой клюв
+      s.lineTo( 2.02, 1.33); // основание лобового скоса рубки
+      s.lineTo( 1.48, 1.65); // передний край крыши
+      s.lineTo(-1.55, 1.65);
+      s.lineTo(-1.88, 1.56);
+      s.lineTo(-2.94, 1.49);
+      s.lineTo(-3.04, 1.12);
+      s.closePath();
+
+      const extrude = new THREE.ExtrudeGeometry(s, {
+        depth: 2.02,
+        bevelEnabled: true,
+        bevelThickness: 0.03,
+        bevelSize: 0.025,
+        bevelSegments: 2
+      });
+      extrude.translate(0, 0, -1.01);
+      extrude.rotateY(-Math.PI / 2); // Shape X -> World +Z
+      const hullMesh = new THREE.Mesh(extrude, matOlive);
+      hullMesh.castShadow = true;
+      hullMesh.receiveShadow = true;
+      chassisGroup.add(hullMesh);
+    }
+
+    // Нижняя бронеплита (чуть темнее, имитация дорожной пыли)
+    addBox(chassisGroup, 2.00, 0.08, 4.30, 0, 0.40, -0.08, matOliveDark);
+
+    // --- НОСОВАЯ ЧАСТЬ ---
+    // 4 характерные П-образные скобы/кронштейны на нижней лобовой плите под клювом
+    [-0.64, -0.22, 0.22, 0.64].forEach(bx => {
+      const bracket = new THREE.Group();
+      bracket.position.set(bx, 0.96, 2.86);
+      bracket.rotation.x = 0.64;
+      addBox(bracket, 0.14, 0.09, 0.08, 0, 0, 0.03, matOliveDark);
+      addBox(bracket, 0.09, 0.04, 0.09, 0, 0.045, 0.055, matSteel);
+      chassisGroup.add(bracket);
+    });
+
+    // Кромка волноотражательного щитка и защёлка на носовом ребре
+    addBox(chassisGroup, 1.88, 0.05, 0.08, 0, 1.13, 3.01, matOliveLight, 0.25, 0, 0);
+    addBox(chassisGroup, 0.22, 0.04, 0.10, 0, 1.16, 2.94, matSteel);
+
+    // Буксирные U-образные серьги по углам носа (хорошо видны на референсах)
+    [-0.92, 0.92].forEach(sx => {
+      const hookBase = new THREE.Group();
+      hookBase.position.set(sx, 0.92, 2.85);
+      addBox(hookBase, 0.09, 0.11, 0.12, 0, 0, 0.02, matOliveDark);
+      const shackle = new THREE.Mesh(
+        new THREE.TorusGeometry(0.075, 0.018, 8, 16, Math.PI * 1.45),
+        matSteelBright
+      );
+      shackle.position.set(sx > 0 ? 0.03 : -0.03, -0.05, 0.08);
+      shackle.rotation.set(0.3, sx > 0 ? 0.55 : -0.55, 0.7);
+      shackle.castShadow = true;
+      hookBase.add(shackle);
+      chassisGroup.add(hookBase);
+    });
+
+    // --- НАКЛОННАЯ ЛОБОВАЯ РУБКА: ЩИТКИ, СТЁКЛА, ЦЕНТРАЛЬНЫЙ КОРОБ ---
+    const slopeTilt = -Math.atan2(0.54, 0.32); // точно по плоскости (z=2.02,y=1.33)->(z=1.48,y=1.65)
+    const cabGroup = new THREE.Group();
+    cabGroup.position.set(0, 1.49, 1.75);
+    cabGroup.rotation.x = slopeTilt;
+    chassisGroup.add(cabGroup);
+
+    // Две широкие бронезаслонки / окна механика-водителя (+X) и командира (-X)
+    [-0.56, 0.56].forEach(wx => {
+      // Рамка проёма
+      addBox(cabGroup, 0.62, 0.39, 0.05, wx, 0, 0.01, matOliveDark);
+      // Тёмное бронестекло
+      addBox(cabGroup, 0.52, 0.28, 0.035, wx, -0.01, 0.026, matGlass);
+      // Приподнятая шарнирная крышка-козырёк (как на референсах)
+      addBox(cabGroup, 0.60, 0.05, 0.14, wx, 0.20, 0.07, matOlive);
+      // Петли
+      addBox(cabGroup, 0.06, 0.05, 0.06, wx - 0.18, 0.21, 0.03, matSteel);
+      addBox(cabGroup, 0.06, 0.05, 0.06, wx + 0.18, 0.21, 0.03, matSteel);
+    });
+
+    // Центральный короб приборов / воздухозаборник между окнами
+    addBox(chassisGroup, 0.34, 0.18, 0.32, 0, 1.48, 2.02, matOliveDark, 0.2, 0, 0);
+    addBox(chassisGroup, 0.26, 0.12, 0.08, 0, 1.47, 2.18, matSteel);
+    addBox(chassisGroup, 0.30, 0.04, 0.36, 0, 1.29, 2.50, matOliveDark); // люк осмотра на гласисе
+
+    // Небольшая башенка/люк механика и командира на крыше
+    addCyl(chassisGroup, 0.28, 0.30, 0.07, 16,  0.56, 1.68, 1.20, matOlive);
+    addCyl(chassisGroup, 0.28, 0.30, 0.07, 16, -0.56, 1.68, 1.20, matOlive);
+    addBox(chassisGroup, 0.16, 0.06, 0.10,  0.56, 1.72, 1.38, matOliveDark);
+    addBox(chassisGroup, 0.16, 0.06, 0.10, -0.56, 1.72, 1.38, matOliveDark);
+
+    // --- НАДГУСЕНИЧНЫЕ ПОЛКИ, ПЕРЕДНИЕ КРЫЛЬЯ И БОРТОВЫЕ ПОПЛАВКИ ---
+    [-1, 1].forEach(side => {
+      // Передняя скошенная надгусеничная скула / боковая броня рубки
+      const cheekShape = new THREE.Shape();
+      cheekShape.moveTo(0.05, 0.98);
+      cheekShape.lineTo(2.04, 0.98);
+      cheekShape.lineTo(2.04, 1.33);
+      cheekShape.lineTo(1.48, 1.64);
+      cheekShape.lineTo(0.05, 1.64);
+      cheekShape.closePath();
+
+      const cheek = new THREE.ExtrudeGeometry(cheekShape, {
+        depth: 0.38,
+        bevelEnabled: true,
+        bevelThickness: 0.015,
+        bevelSize: 0.015,
+        bevelSegments: 1
+      });
+      cheek.translate(0, 0, -0.19);
+      cheek.rotateY(-Math.PI / 2);
+      const cheekMesh = new THREE.Mesh(cheek, matOlive);
+      cheekMesh.position.set(side * 1.22, 0, 0);
+      cheekMesh.castShadow = true;
+      cheekMesh.receiveShadow = true;
+      chassisGroup.add(cheekMesh);
+
+      // Скошенная верхняя полочка борта до переднего крыла
+      addBox(chassisGroup, 0.42, 0.045, 0.88, side * 1.24, 0.98, 2.48, matOlive);
+      // Изогнутый передний щиток-брызговик крыла
+      addBox(chassisGroup, 0.43, 0.04, 0.28, side * 1.24, 0.93, 2.98, matOlive, 0.48, 0, 0);
+      // Боковые стенки переднего крыла
+      addBox(chassisGroup, 0.03, 0.16, 0.92, side * 1.44, 0.92, 2.46, matOliveDark);
+      // Небольшой упор/ребро над крылом
+      addBox(chassisGroup, 0.08, 0.06, 0.12, side * 1.36, 1.01, 2.86, matSteel);
+
+      // ФАРЫ В ПРОВОЛОЧНОЙ ЗАЩИТЕ по углам над крыльями
+      const lampGrp = new THREE.Group();
+      lampGrp.position.set(side * 1.08, 1.20, 2.22);
+      addCyl(lampGrp, 0.085, 0.075, 0.12, 14, 0, 0, 0, matOliveDark, Math.PI / 2, 0, 0);
+      addCyl(lampGrp, 0.068, 0.068, 0.02, 14, 0, 0, 0.055, matLamp, Math.PI / 2, 0, 0);
+      const guard = new THREE.Mesh(
+        new THREE.TorusGeometry(0.11, 0.009, 6, 14, Math.PI * 1.15),
+        matGunmetal
+      );
+      guard.position.set(0, 0, 0.04);
+      guard.rotation.z = -0.08;
+      lampGrp.add(guard);
+      chassisGroup.add(lampGrp);
+
+      // Изогнутые шланги / кабели по борту (как на референсах!)
+      const cableCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 1.14, 1.20, 2.15),
+        new THREE.Vector3(side * 1.46, 1.14, 1.75),
+        new THREE.Vector3(side * 1.48, 1.04, 1.15),
+        new THREE.Vector3(side * 1.46, 1.16, 0.55),
+        new THREE.Vector3(side * 1.38, 1.24, 0.05)
+      ]);
+      const cableMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(cableCurve, 22, 0.014, 6, false),
+        matGunmetal
+      );
+      cableMesh.castShadow = true;
+      chassisGroup.add(cableMesh);
+
+      const cableCurve2 = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 1.45, 1.02, 1.85),
+        new THREE.Vector3(side * 1.47, 0.99, 1.20),
+        new THREE.Vector3(side * 1.45, 1.06, 0.65),
+        new THREE.Vector3(side * 1.41, 1.12, 0.12)
+      ]);
+      chassisGroup.add(new THREE.Mesh(
+        new THREE.TubeGeometry(cableCurve2, 18, 0.01, 6, false),
+        matSteel
+      ));
+
+      // БОЛЬШОЙ БОРТОВОЙ КОРОБ-ПОПЛАВОК / СПОНСОН (характерная деталь «Стрелы-10»!)
+      const boxShape = new THREE.Shape();
+      boxShape.moveTo(-2.34, 0.94);
+      boxShape.lineTo(-0.08, 0.94);
+      boxShape.lineTo(-0.08, 1.54);
+      boxShape.lineTo(-0.24, 1.62);
+      boxShape.lineTo(-2.12, 1.62);
+      boxShape.lineTo(-2.34, 1.46);
+      boxShape.closePath();
+
+      const sponsonGeom = new THREE.ExtrudeGeometry(boxShape, {
+        depth: 0.42,
+        bevelEnabled: true,
+        bevelThickness: 0.02,
+        bevelSize: 0.02,
+        bevelSegments: 2
+      });
+      sponsonGeom.translate(0, 0, -0.21);
+      sponsonGeom.rotateY(-Math.PI / 2);
+      const sponson = new THREE.Mesh(sponsonGeom, matOliveDark);
+      sponson.position.set(side * 1.25, 0, 0);
+      sponson.castShadow = true;
+      sponson.receiveShadow = true;
+      chassisGroup.add(sponson);
+
+      // Вертикальная рамка-шов посередине короба и ручки
+      addBox(chassisGroup, 0.02, 0.56, 0.025, side * 1.48, 1.26, -1.16, matGunmetal);
+      addBox(chassisGroup, 0.04, 0.04, 0.14, side * 1.47, 1.56, -0.45, matSteel);
+      addBox(chassisGroup, 0.04, 0.04, 0.14, side * 1.47, 1.56, -1.85, matSteel);
+      // Нижняя опора-юбка над гусеницей
+      addBox(chassisGroup, 0.42, 0.05, 0.64, side * 1.24, 0.93, -2.62, matOliveDark);
+      // Задний брызговик
+      addBox(chassisGroup, 0.44, 0.24, 0.04, side * 1.24, 0.84, -2.92, matOliveDark, -0.22, 0, 0);
+
+      // Задний габарит/стоп-сигнал
+      addBox(chassisGroup, 0.12, 0.09, 0.06, side * 0.98, 1.38, -3.02, matGunmetal);
+      addBox(chassisGroup, 0.07, 0.055, 0.03, side * 0.98, 1.38, -3.05, matTailLight);
+    });
+
+    // Зеркало/ИК-прожектор на ЛЕВОМ (+X) переднем крыле рядом с фарой
+    {
+      const irGrp = new THREE.Group();
+      irGrp.position.set(1.22, 1.38, 2.02);
+      addCyl(irGrp, 0.015, 0.015, 0.28, 6, 0, -0.10, 0, matGunmetal, -0.18, 0, 0.18);
+      addCyl(irGrp, 0.095, 0.085, 0.06, 16, 0.05, 0.04, 0.02, matOliveDark, Math.PI / 2, 0, 0.25);
+      addCyl(irGrp, 0.078, 0.078, 0.02, 16, 0.05, 0.04, 0.052, matGlass, Math.PI / 2, 0, 0.25);
+      chassisGroup.add(irGrp);
+    }
+
+    // Небольшой прожектор/прицел на передней левой кромке рубки
+    addCyl(chassisGroup, 0.075, 0.068, 0.14, 12, 0.96, 1.48, 1.88, matOliveDark, Math.PI / 2, 0, 0);
+
+    // Пружинная база + передняя левая (+X) длинная гибкая антенна
+    const antennaPivots = [];
+    {
+      const antBase = new THREE.Group();
+      antBase.position.set(1.24, 1.18, 1.82);
+      addCyl(antBase, 0.065, 0.09, 0.12, 12, 0, 0.06, 0, matOlive);
+      addCyl(antBase, 0.04, 0.055, 0.10, 10, 0, 0.16, 0, matSteel);
+      addCyl(antBase, 0.048, 0.048, 0.14, 10, 0, 0.27, 0, matGunmetal);
+      const whipPivot = new THREE.Group();
+      whipPivot.position.set(0, 0.34, 0);
+      addCyl(whipPivot, 0.005, 0.014, 2.35, 6, 0, 1.175, 0, matSteel);
+      antBase.add(whipPivot);
+      antennaPivots.push(whipPivot);
+      chassisGroup.add(antBase);
+    }
+
+    // Кормовая багажная трубчатая рамка / опора походного положения (как на референсах)
+    {
+      const rack = new THREE.Group();
+      rack.position.set(0, 1.54, -2.65);
+      [-1.08, 1.08].forEach(rx => {
+        addCyl(rack, 0.018, 0.018, 0.56, 8, rx, 0.06, -0.18, matOlive, Math.PI / 2, 0, 0);
+        addCyl(rack, 0.018, 0.018, 0.20, 8, rx, 0.02, -0.44, matOlive, 0, 0, 0);
+      });
+      addCyl(rack, 0.02, 0.02, 2.20, 8, 0, 0.06, -0.44, matOlive, 0, 0, Math.PI / 2);
+      addCyl(rack, 0.018, 0.018, 2.20, 8, 0, 0.02, -0.14, matOlive, 0, 0, Math.PI / 2);
+      // Глушитель/жалюзи на кормовой плите
+      addBox(rack, 1.25, 0.10, 0.58, 0, -0.02, 0.18, matOliveDark);
+      for (let i = -0.5; i <= 0.5; i += 0.16) {
+        addBox(rack, 0.04, 0.04, 0.50, i, 0.04, 0.18, matGunmetal);
+      }
+      chassisGroup.add(rack);
+      // Кормовые буксирные крюки
+      [-0.74, 0.74].forEach(hx => {
+        addBox(chassisGroup, 0.14, 0.12, 0.12, hx, 0.96, -3.02, matSteel);
+      });
+    }
+
+    // --- ПУЛЕМЁТ ПКМ 7.62 ММ НА ПРАВОЙ (-X) СТОРОНЕ КРЫШИ (с деревянным прикладом) ---
+    const pkmGroup = new THREE.Group();
+    pkmGroup.position.set(-0.58, 1.72, 1.15);
+    chassisGroup.add(pkmGroup);
+
+    // Стойка/вертлюг
+    addCyl(pkmGroup, 0.032, 0.045, 0.28, 10, 0, 0.14, 0, matOliveDark);
+    addBox(pkmGroup, 0.12, 0.08, 0.14, 0, 0.26, 0, matGunmetal);
+
+    const pkmGunPivot = new THREE.Group();
+    pkmGunPivot.position.set(0, 0.30, 0);
+    pkmGroup.add(pkmGunPivot);
+
+    // Ствольная коробка и крышка
+    addBox(pkmGunPivot, 0.068, 0.095, 0.38, 0, 0.03, -0.06, matGunmetal);
+    addBox(pkmGunPivot, 0.072, 0.028, 0.24, 0, 0.082, -0.02, matSteel);
+    // Ствол + газовая трубка + пламегаситель
+    addCyl(pkmGunPivot, 0.015, 0.018, 0.62, 10, 0, 0.035, 0.42, matGunmetal, Math.PI / 2, 0, 0);
+    addCyl(pkmGunPivot, 0.014, 0.014, 0.40, 8, 0, -0.006, 0.30, matSteel, Math.PI / 2, 0, 0);
+    addCyl(pkmGunPivot, 0.022, 0.015, 0.08, 10, 0, 0.035, 0.74, matGunmetal, Math.PI / 2, 0, 0);
+    // Мушка
+    addBox(pkmGunPivot, 0.012, 0.055, 0.018, 0, 0.068, 0.67, matGunmetal);
+    // Сложенные сошки
+    addCyl(pkmGunPivot, 0.008, 0.008, 0.34, 6,  0.045, -0.08, 0.34, matGunmetal, 0.38, 0, 0.22);
+    addCyl(pkmGunPivot, 0.008, 0.008, 0.34, 6, -0.045, -0.08, 0.34, matGunmetal, 0.38, 0, -0.22);
+    // Ручка переноски
+    addBox(pkmGunPivot, 0.014, 0.07, 0.018, -0.025, 0.095, 0.16, matWood);
+    addBox(pkmGunPivot, 0.055, 0.02, 0.018, 0, 0.11, 0.16, matSteel);
+    // Патронная коробка сбоку (олива)
+    addBox(pkmGunPivot, 0.11, 0.15, 0.24, 0.095, -0.03, 0.03, matOliveDark);
+    // Скелетный ламинированный ДЕРЕВЯННЫЙ ПРИКЛАД ПКМ (виден на референсе!)
+    const stockGroup = new THREE.Group();
+    stockGroup.position.set(0, 0.02, -0.25);
+    addBox(stockGroup, 0.042, 0.05, 0.14, 0, 0.015, -0.07, matWood, 0.08, 0, 0);
+    addBox(stockGroup, 0.042, 0.045, 0.22, 0, -0.045, -0.18, matWood, -0.28, 0, 0);
+    addBox(stockGroup, 0.044, 0.125, 0.036, 0, -0.03, -0.28, matWood);
+    addBox(stockGroup, 0.038, 0.095, 0.046, 0, -0.055, -0.01, matWood, -0.25, 0, 0); // пистолетная рукоятка
+    pkmGunPivot.add(stockGroup);
+
+    // Дульная точка и вспышка ПКМ
+    const pkmMuzzle = new THREE.Object3D();
+    pkmMuzzle.position.set(0, 0.035, 0.78);
+    pkmGunPivot.add(pkmMuzzle);
+
+    const pkmFlashMat = new THREE.SpriteMaterial({
+      map: smokeTex,
+      color: '#ffcf66',
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const pkmFlash = new THREE.Sprite(pkmFlashMat);
+    pkmFlash.position.copy(pkmMuzzle.position);
+    pkmFlash.scale.set(0.32, 0.32, 1);
+    pkmGunPivot.add(pkmFlash);
+
+    // ------------------------------------------------------------------
+    // 5. ХОДОВАЯ ЧАСТЬ МТ-ЛБ (6 КАТКОВ, ВЕДУЩАЯ ЗВЁЗДОЧКА, ЛЕНИВЕЦ, ГУСЕНИЦЫ)
+    // ------------------------------------------------------------------
+    const roadWheelZ = [-1.92, -1.18, -0.44, 0.30, 1.04, 1.78];
+    const roadWheelY = 0.36;
+    const roadWheelR = 0.33;
+
+    const sprocketPos = { z: 2.50, y: 0.62, r: 0.27 };
+    const idlerPos    = { z: -2.56, y: 0.63, r: 0.25 };
+
+    const rotatingWheels = []; // { mesh, factor }
+
+    function createRoadWheel(side) {
+      const g = new THREE.Group();
+      // Резиновый бандаж (Lathe)
+      const tirePts = [
+        new THREE.Vector2(0.275, -0.115),
+        new THREE.Vector2(0.322, -0.115),
+        new THREE.Vector2(0.332, -0.095),
+        new THREE.Vector2(0.332,  0.095),
+        new THREE.Vector2(0.322,  0.115),
+        new THREE.Vector2(0.275,  0.115)
+      ];
+      const tire = new THREE.Mesh(new THREE.LatheGeometry(tirePts, 28), matRubber);
+      tire.rotation.z = Math.PI / 2;
+      tire.castShadow = true;
+      tire.receiveShadow = true;
+      g.add(tire);
+
+      // Штампованный металлический диск олива
+      addCyl(g, 0.28, 0.28, 0.16, 26, 0, 0, 0, matOlive, 0, 0, Math.PI / 2);
+      // Внешнее рельефное кольцо (обод)
+      const rimTorus = new THREE.Mesh(new THREE.TorusGeometry(0.242, 0.022, 8, 26), matOliveDark);
+      rimTorus.position.x = side * 0.072;
+      rimTorus.rotation.y = Math.PI / 2;
+      g.add(rimTorus);
+      // Углублённое кольцо диска
+      addCyl(g, 0.215, 0.215, 0.025, 22, side * 0.074, 0, 0, matOliveDark, 0, 0, Math.PI / 2);
+      // 6 радиальных выштамповок/рёбер (характерно для МТ-ЛБ)
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.055, 0.11), matOliveLight);
+        rib.position.set(side * 0.088, Math.sin(a) * 0.155, Math.cos(a) * 0.155);
+        rib.rotation.x = -a;
+        g.add(rib);
+      }
+      // Ступица + болты
+      addCyl(g, 0.088, 0.095, 0.065, 14, side * 0.095, 0, 0, matOlive, 0, 0, Math.PI / 2);
+      addCyl(g, 0.052, 0.052, 0.078, 10, side * 0.105, 0, 0, matOliveDark, 0, 0, Math.PI / 2);
+      for (let b = 0; b < 6; b++) {
+        const a = (b / 6) * Math.PI * 2;
+        addCyl(g, 0.011, 0.011, 0.028, 6, side * 0.115, Math.sin(a) * 0.068, Math.cos(a) * 0.068, matSteel, 0, 0, Math.PI / 2);
+      }
+      return g;
+    }
+
+    function createSprocket(side) {
+      const g = new THREE.Group();
+      addCyl(g, 0.21, 0.21, 0.24, 18, 0, 0, 0, matOliveDark, 0, 0, Math.PI / 2);
+      // Два зубчатых венца
+      [-0.13, 0.13].forEach(ox => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.022, 6, 18), matOlive);
+        ring.position.x = ox;
+        ring.rotation.y = Math.PI / 2;
+        g.add(ring);
+        const teethCount = 13;
+        for (let t = 0; t < teethCount; t++) {
+          const a = (t / teethCount) * Math.PI * 2;
+          const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.075, 0.048), matSteel);
+          tooth.position.set(ox, Math.sin(a) * 0.258, Math.cos(a) * 0.258);
+          tooth.rotation.x = -a;
+          tooth.castShadow = true;
+          g.add(tooth);
+        }
+      });
+      // Выступающая ступица
+      addCyl(g, 0.09, 0.10, 0.08, 12, side * 0.125, 0, 0, matOlive, 0, 0, Math.PI / 2);
+      return g;
+    }
+
+    function createIdler(side) {
+      const g = new THREE.Group();
+      addCyl(g, 0.245, 0.245, 0.18, 22, 0, 0, 0, matOliveDark, 0, 0, Math.PI / 2);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.228, 0.022, 6, 22), matSteel);
+      rim.position.x = side * 0.085;
+      rim.rotation.y = Math.PI / 2;
+      g.add(rim);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.038, 0.18), matOlive);
+        spoke.position.set(side * 0.08, Math.sin(a) * 0.11, Math.cos(a) * 0.11);
+        spoke.rotation.x = -a;
+        g.add(spoke);
+      }
+      addCyl(g, 0.075, 0.08, 0.06, 10, side * 0.095, 0, 0, matOlive, 0, 0, Math.PI / 2);
+      return g;
+    }
+
+    // Расчёт замкнутого контура гусеницы с точным огибанием катков, звёздочки и ленивца
+    function buildTrackSamples() {
+      const pts = [];
+      const addLine = (z0, y0, z1, y1, steps) => {
+        for (let i = 0; i < steps; i++) {
+          const t = i / steps;
+          pts.push({ z: z0 + (z1 - z0) * t, y: y0 + (y1 - y0) * t });
+        }
+      };
+      const addArc = (cz, cy, r, a0, a1, steps) => {
+        for (let i = 0; i < steps; i++) {
+          const a = a0 + (a1 - a0) * (i / steps);
+          pts.push({ z: cz + Math.cos(a) * r, y: cy + Math.sin(a) * r });
+        }
+      };
+
+      const rTrackW = roadWheelR + 0.015;
+      const rSpr = sprocketPos.r + 0.015;
+      const rIdl = idlerPos.r + 0.015;
+
+      // 1. Нижняя плоская ветвь (от заднего катка к переднему)
+      addLine(roadWheelZ[0], roadWheelY - rTrackW, roadWheelZ[5], roadWheelY - rTrackW, 40);
+      // 2. Нижний передний угол вокруг катка 5
+      addArc(roadWheelZ[5], roadWheelY, rTrackW, -Math.PI / 2, -0.58, 8);
+      // 3. Передний наклон вверх к ведущей звёздочке
+      addLine(
+        roadWheelZ[5] + Math.cos(-0.58) * rTrackW,
+        roadWheelY + Math.sin(-0.58) * rTrackW,
+        sprocketPos.z + Math.cos(-0.58) * rSpr,
+        sprocketPos.y + Math.sin(-0.58) * rSpr,
+        10
+      );
+      // 4. Огибание передней ведущей звёздочки вверх
+      addArc(sprocketPos.z, sprocketPos.y, rSpr, -0.58, Math.PI * 0.56, 18);
+      // 5. Верхний скат к 5-му катку
+      addLine(
+        sprocketPos.z + Math.cos(Math.PI * 0.56) * rSpr,
+        sprocketPos.y + Math.sin(Math.PI * 0.56) * rSpr,
+        roadWheelZ[5],
+        roadWheelY + rTrackW,
+        8
+      );
+      // 6. Верхняя ветвь по верхам 6 катков с лёгким реалистичным провисом
+      for (let i = 5; i > 0; i--) {
+        const zStart = roadWheelZ[i];
+        const zEnd = roadWheelZ[i - 1];
+        const steps = 8;
+        for (let s = 0; s < steps; s++) {
+          const t = s / steps;
+          const sag = Math.sin(t * Math.PI) * 0.018;
+          pts.push({ z: zStart + (zEnd - zStart) * t, y: roadWheelY + rTrackW - sag });
+        }
+      }
+      // 7. Задний верхний скат к ленивцу
+      addLine(
+        roadWheelZ[0],
+        roadWheelY + rTrackW,
+        idlerPos.z + Math.cos(Math.PI * 0.48) * rIdl,
+        idlerPos.y + Math.sin(Math.PI * 0.48) * rIdl,
+        8
+      );
+      // 8. Огибание заднего ленивца вниз
+      addArc(idlerPos.z, idlerPos.y, rIdl, Math.PI * 0.48, Math.PI * 1.18, 16);
+      // 9. Задний нижний скат к первому катку
+      addLine(
+        idlerPos.z + Math.cos(Math.PI * 1.18) * rIdl,
+        idlerPos.y + Math.sin(Math.PI * 1.18) * rIdl,
+        roadWheelZ[0] + Math.cos(-Math.PI * 0.80) * rTrackW,
+        roadWheelY + Math.sin(-Math.PI * 0.80) * rTrackW,
+        10
+      );
+      addArc(roadWheelZ[0], roadWheelY, rTrackW, -Math.PI * 0.80, -Math.PI / 2, 6);
+
+      // Кумулятивная длина дуги
+      const arcLen = [0];
+      let total = 0;
+      for (let i = 1; i <= pts.length; i++) {
+        const a = pts[i - 1];
+        const b = pts[i % pts.length];
+        total += Math.hypot(b.z - a.z, b.y - a.y);
+        arcLen.push(total);
+      }
+
+      const sampleAt = (dist) => {
+        const d = ((dist % total) + total) % total;
+        let lo = 0, hi = pts.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (arcLen[mid] <= d) lo = mid; else hi = mid - 1;
+        }
+        const a = pts[lo];
+        const b = pts[(lo + 1) % pts.length];
+        const segLen = Math.max(1e-5, arcLen[lo + 1] - arcLen[lo]);
+        const t = (d - arcLen[lo]) / segLen;
+        return {
+          z: a.z + (b.z - a.z) * t,
+          y: a.y + (b.y - a.y) * t,
+          angle: Math.atan2(b.y - a.y, b.z - a.z)
+        };
+      };
+
+      return { total, sampleAt };
+    }
+
+    // Геометрия одного стального трака с гребнями зацепления
+    function createTrackLinkGeometry() {
+      const shoe = new THREE.BoxGeometry(0.35, 0.032, 0.115);
+      const grouser1 = new THREE.BoxGeometry(0.35, 0.018, 0.022);
+      grouser1.translate(0, -0.020, 0.035);
+      const grouser2 = new THREE.BoxGeometry(0.35, 0.018, 0.022);
+      grouser2.translate(0, -0.020, -0.035);
+      const hornL = new THREE.BoxGeometry(0.022, 0.068, 0.065);
+      hornL.translate(-0.025, 0.045, 0);
+      const hornR = new THREE.BoxGeometry(0.022, 0.068, 0.065);
+      hornR.translate(0.025, 0.045, 0);
+      return mergeSimpleGeometries([shoe, grouser1, grouser2, hornL, hornR]);
+    }
+
+    const trackData = buildTrackSamples();
+    const linkGeom = createTrackLinkGeometry();
+    const linksPerSide = 78;
+    const trackMeshes = [];
+
+    [-1, 1].forEach(side => {
+      const tx = side * 1.24;
+
+      // 6 опорных катков + балансиры торсионов
+      roadWheelZ.forEach(wz => {
+        const w = createRoadWheel(side);
+        w.position.set(tx, roadWheelY, wz);
+        chassisGroup.add(w);
+        rotatingWheels.push({ mesh: w, r: roadWheelR });
+
+        // Балансир и кронштейн торсиона
+        addCyl(chassisGroup, 0.06, 0.06, 0.12, 8, side * 1.04, 0.50, wz + 0.16, matOliveDark, 0, 0, Math.PI / 2);
+        addBox(chassisGroup, 0.08, 0.09, 0.24, side * 1.07, 0.43, wz + 0.08, matOliveDark, 0.65, 0, 0);
+      });
+
+      // Передняя ведущая звёздочка
+      const spr = createSprocket(side);
+      spr.position.set(tx, sprocketPos.y, sprocketPos.z);
+      chassisGroup.add(spr);
+      rotatingWheels.push({ mesh: spr, r: sprocketPos.r });
+      addCyl(chassisGroup, 0.11, 0.12, 0.18, 12, side * 1.06, sprocketPos.y, sprocketPos.z, matOliveDark, 0, 0, Math.PI / 2);
+
+      // Задний ленивец
+      const idl = createIdler(side);
+      idl.position.set(tx, idlerPos.y, idlerPos.z);
+      chassisGroup.add(idl);
+      rotatingWheels.push({ mesh: idl, r: idlerPos.r });
+      addCyl(chassisGroup, 0.08, 0.08, 0.16, 10, side * 1.06, idlerPos.y, idlerPos.z, matOliveDark, 0, 0, Math.PI / 2);
+
+      // Гусеничная лента на InstancedMesh (78 траков на борт)
+      const inst = new THREE.InstancedMesh(linkGeom, matTrack, linksPerSide);
+      inst.castShadow = true;
+      inst.receiveShadow = true;
+      chassisGroup.add(inst);
+      trackMeshes.push({ inst, x: tx });
+    });
+
+    const dummy = new THREE.Object3D();
+    function updateTracks(offset) {
+      const step = trackData.total / linksPerSide;
+      trackMeshes.forEach(tr => {
+        for (let i = 0; i < linksPerSide; i++) {
+          const s = trackData.sampleAt(offset + i * step);
+          dummy.position.set(tr.x, s.y, s.z);
+          // Выравнивание подошвы трака наружу вдоль направления движения
+          dummy.rotation.set(-s.angle, 0, 0);
+          dummy.updateMatrix();
+          tr.inst.setMatrixAt(i, dummy.matrix);
+        }
+        tr.inst.instanceMatrix.needsUpdate = true;
+      });
+    }
+    updateTracks(0);
+
+    // ------------------------------------------------------------------
+    // 6. БАШНЯ И ПУСКОВАЯ УСТАНОВКА 9А35М2
+    // ------------------------------------------------------------------
+    const turretGroup = new THREE.Group();
+    turretGroup.position.set(0, 1.65, -0.34);
+    chassisGroup.add(turretGroup);
+
+    // Поворотный погон и низкий броневой короб основания башни
+    addCyl(turretGroup, 0.78, 0.84, 0.12, 24, 0, 0.06, 0, matOliveDark);
+    addBox(turretGroup, 0.94, 0.24, 0.86, 0, 0.20, -0.06, matOlive);
+
+    // Боковые защитные щёчки и задний броневой подголовник оператора
+    addBox(turretGroup, 0.12, 0.36, 0.56,  0.46, 0.34, -0.18, matOliveDark, 0.12, 0, 0);
+    addBox(turretGroup, 0.12, 0.36, 0.56, -0.46, 0.34, -0.18, matOliveDark, 0.12, 0, 0);
+    addBox(turretGroup, 0.74, 0.26, 0.26, 0, 0.36, -0.36, matOlive);
+
+    // Наклонный бронестеклянный щиток оператора (характерно заметен спереди на референсе!)
+    const shieldGrp = new THREE.Group();
+    shieldGrp.position.set(0, 0.34, 0.42);
+    shieldGrp.rotation.x = -0.38;
+    // Рама
+    addBox(shieldGrp, 0.78, 0.62, 0.045, 0, 0.18, 0, matOliveDark);
+    // Тёмное стекло
+    addBox(shieldGrp, 0.68, 0.52, 0.052, 0, 0.19, 0.005, matGlass);
+    // Центральные и диагональные стойки рамы
+    addBox(shieldGrp, 0.032, 0.58, 0.06,  0.02, 0.18, 0.01, matOliveDark, 0, 0, 0.14);
+    addBox(shieldGrp, 0.025, 0.56, 0.06, -0.18, 0.18, 0.01, matGunmetal);
+    // Боковые ограждения
+    addBox(shieldGrp, 0.035, 0.54, 0.07,  0.37, 0.18, 0.01, matOlive);
+    addBox(shieldGrp, 0.035, 0.54, 0.07, -0.37, 0.18, 0.01, matOlive);
+    turretGroup.add(shieldGrp);
+
+    // Несущая вертикальная колонна-пилон (мачта ПУ)
+    addBox(turretGroup, 0.52, 0.88, 0.42, 0, 0.68, -0.12, matOlive);
+    addBox(turretGroup, 0.46, 0.76, 0.06, 0, 0.72, 0.09, matOliveDark);
+    // Небольшой люк обслуживания спереди мачты + боковые проушины
+    addBox(turretGroup, 0.28, 0.22, 0.04, 0, 0.72, 0.125, matOliveLight);
+    addCyl(turretGroup, 0.065, 0.065, 0.52, 12, 0, 1.06, -0.10, matSteel, 0, 0, Math.PI / 2);
+    // Гидроцилиндр подъёма за мачтой
+    addCyl(turretGroup, 0.042, 0.052, 0.62, 10, 0, 0.60, -0.38, matGunmetal, -0.22, 0, 0);
+    addCyl(turretGroup, 0.026, 0.026, 0.46, 10, 0, 0.86, -0.30, matSteelBright, -0.22, 0, 0);
+
+    // --- ПОДЪЁМНАЯ ЧАСТЬ ПУСКОВОЙ УСТАНОВКИ ---
+    const launcherPivot = new THREE.Group();
+    launcherPivot.position.set(0, 1.12, -0.02); // ~2.77 м от земли!
+    turretGroup.add(launcherPivot);
+
+    // Поперечная несущая балка-траверса
+    addBox(launcherPivot, 2.08, 0.12, 0.26, 0, -0.14, -0.06, matOliveDark);
+    addBox(launcherPivot, 0.56, 0.22, 0.34, 0, -0.08, -0.06, matOlive);
+    // Два боковых кронштейна под пары ТПК
+    [-0.75, 0.75].forEach(bx => {
+      addBox(launcherPivot, 0.68, 0.10, 0.52, bx, -0.12, 0.02, matOlive);
+      addCyl(launcherPivot, 0.022, 0.022, 0.42, 8, bx, -0.12, 0.28, matGunmetal, 0, 0, Math.PI / 2);
+    });
+
+    // КРУГЛАЯ АНТЕННА РАДИОДАЛЬНОМЕРА 9С86 (прямо в центре между парами ТПК!)
+    {
+      const dishGrp = new THREE.Group();
+      dishGrp.position.set(0, 0.18, 0.68);
+      // Пологая параболическая чаша (Lathe)
+      const pts = [];
+      for (let i = 0; i <= 10; i++) {
+        const r = (i / 10) * 0.32;
+        const depth = -0.06 * (1 - (i / 10) * (i / 10));
+        pts.push(new THREE.Vector2(r, depth));
+      }
+      const dishMesh = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), matRadar);
+      dishMesh.rotation.x = Math.PI / 2;
+      dishMesh.castShadow = true;
+      dishMesh.receiveShadow = true;
+      dishGrp.add(dishMesh);
+
+      // Задний кожух и крепёжный кронштейн к балке
+      addCyl(dishGrp, 0.09, 0.14, 0.22, 12, 0, 0, -0.15, matOliveDark, Math.PI / 2, 0, 0);
+      addBox(dishGrp, 0.08, 0.12, 0.72, 0, -0.10, -0.44, matOliveDark);
+      // Центральный штыревой облучатель/рёбра
+      addBox(dishGrp, 0.54, 0.014, 0.02, 0, 0, 0.005, matOliveDark);
+      addBox(dishGrp, 0.014, 0.54, 0.02, 0, 0, 0.005, matOliveDark);
+
+      // Вторая тонкая вертикальная антенна прямо над центром радара!
+      const topAntPivot = new THREE.Group();
+      topAntPivot.position.set(-0.08, 0.28, -0.12);
+      addCyl(topAntPivot, 0.018, 0.028, 0.12, 8, 0, 0.06, 0, matGunmetal);
+      addCyl(topAntPivot, 0.004, 0.010, 1.35, 6, 0, 0.78, 0, matSteel);
+      dishGrp.add(topAntPivot);
+      antennaPivots.push(topAntPivot);
+
+      launcherPivot.add(dishGrp);
+    }
+
+    // Небольшой плоский козырёк/прибор сверху над внутренней правой парой (как в 3d6e21)
+    addBox(launcherPivot, 0.36, 0.035, 0.42, -0.58, 0.24, 0.32, matOlive);
+    addBox(launcherPivot, 0.22, 0.055, 0.24, -0.58, 0.21, 0.22, matOliveDark);
+
+    // 4 ПУСКОВЫХ КОНТЕЙНЕРА (ТПК 9П39) — 2 слева (+X), 2 справа (-X)
+    const canisterPositions = [
+      { x:  0.94, name: 'outer-left',  isOuterSide:  1 },
+      { x: -0.94, name: 'outer-right', isOuterSide: -1 },
+      { x:  0.58, name: 'inner-left',  isOuterSide:  0 },
+      { x: -0.58, name: 'inner-right', isOuterSide:  0 }
+    ];
+
+    const launcherSlots = [];
+
+    function buildCanister(cfg) {
+      const grp = new THREE.Group();
+      grp.position.set(cfg.x, 0.06, 0.10);
+
+      const len = 2.28;
+      const w = 0.29;
+      const h = 0.29;
+
+      // Основная труба ТПК
+      addBox(grp, w - 0.03, h - 0.03, len, 0, 0, 0, matOlive);
+      // Передняя и задняя утолщённые обечайки
+      addBox(grp, w + 0.025, h + 0.025, 0.10, 0, 0,  len / 2 - 0.04, matOliveDark);
+      addBox(grp, w + 0.025, h + 0.025, 0.12, 0, 0, -len / 2 + 0.05, matOliveDark);
+      // Тёмное внутреннее сопло сзади
+      addBox(grp, w - 0.08, h - 0.08, 0.02, 0, 0, -len / 2 - 0.006, matGunmetal);
+
+      // Знаменитая РЕШЁТЧАТАЯ/РЕБРИСТАЯ ОБВЯЗКА по длине контейнера (особенно на внешних бортах!)
+      const railOffset = (w / 2) + 0.015;
+      if (cfg.isOuterSide !== 0) {
+        const s = cfg.isOuterSide;
+        // Продольные рейки
+        addBox(grp, 0.028, 0.038, len - 0.18, s * railOffset,  h / 2 - 0.018, 0, matOliveLight);
+        addBox(grp, 0.028, 0.038, len - 0.18, s * railOffset, -h / 2 + 0.018, 0, matOliveLight);
+        // Вертикальные рёбра-окна (ритм как на War Thunder рендере)
+        for (let z = -0.92; z <= 0.92; z += 0.23) {
+          addBox(grp, 0.030, h - 0.02, 0.042, s * railOffset, 0, z, matOliveDark);
+        }
+        // Тёмные ниши внутри рёбер для контраста глубины
+        addBox(grp, 0.008, h - 0.10, len - 0.28, s * (w / 2 - 0.008), 0, 0, matGunmetal);
+      }
+      // Нижняя ребристая рама под каждым ТПК
+      for (let z = -0.84; z <= 0.84; z += 0.28) {
+        addBox(grp, w + 0.01, 0.028, 0.04, 0, -h / 2 - 0.006, z, matOliveDark);
+      }
+      // Верхний рельс жёсткости
+      addBox(grp, 0.06, 0.026, len - 0.16, 0, h / 2 + 0.008, 0, matOliveLight);
+
+      // Знаменитая ПЕРЕДНЯЯ Х-ОБРАЗНАЯ КРЫШКА (рельефная + текстура)
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(w - 0.01, h - 0.01, 0.032), matCapX);
+      cap.position.set(0, 0, len / 2 + 0.016);
+      cap.castShadow = true;
+      cap.receiveShadow = true;
+      grp.add(cap);
+
+      // Точки дульного среза и заднего выхлопа
+      const muzzleLocal = new THREE.Vector3(0, 0, len / 2 - 0.10);
+      const exhaustLocal = new THREE.Vector3(0, 0, -len / 2 - 0.08);
+
+      launcherPivot.add(grp);
+      return {
+        group: grp,
+        cap,
+        capHome: cap.position.clone(),
+        muzzleLocal,
+        exhaustLocal,
+        loaded: true
+      };
+    }
+
+    canisterPositions.forEach(cfg => launcherSlots.push(buildCanister(cfg)));
+
+    // ------------------------------------------------------------------
+    // 7. РАКЕТА 9М37М (как на арте стрельбы)
+    // ------------------------------------------------------------------
+    function createMissileMesh() {
+      const m = new THREE.Group();
+      // Корпус ракеты (~1.85 м)
+      addCyl(m, 0.056, 0.056, 1.72, 14, 0, 0, 0, matOlive, Math.PI / 2, 0, 0);
+      // Полосатый маркер/обтекатель ГСН
+      addCyl(m, 0.048, 0.056, 0.14, 14, 0, 0, 0.92, matOliveDark, Math.PI / 2, 0, 0);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.048, 12, 10), matGlass);
+      nose.position.set(0, 0, 0.99);
+      nose.scale.set(1, 1, 1.25);
+      m.add(nose);
+      // Передние рули (4 штуки)
+      for (let i = 0; i < 4; i++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.11, 0.18), matSteel);
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        fin.position.set(Math.cos(a) * 0.075, Math.sin(a) * 0.075, 0.68);
+        fin.rotation.z = a;
+        m.add(fin);
+      }
+      // Задние широкие стабилизаторы (4 штуки)
+      for (let i = 0; i < 4; i++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.17, 0.30), matOliveDark);
+        const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+        fin.position.set(Math.cos(a) * 0.11, Math.sin(a) * 0.11, -0.72);
+        fin.rotation.z = a;
+        m.add(fin);
+      }
+      // Огненный факел двигателя (конус + спрайт)
+      const flame = new THREE.Mesh(
+        new THREE.ConeGeometry(0.085, 0.95, 10, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: '#ffe082',
+          transparent: true,
+          opacity: 0.92,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      flame.rotation.x = -Math.PI / 2;
+      flame.position.set(0, 0, -1.32);
+      m.add(flame);
+      m.userData.flame = flame;
+
+      const glow = new THREE.Sprite(new THREE.SpriteMaterial({
+        map: smokeTex,
+        color: '#ffb74d',
+        transparent: true,
+        opacity: 0.85,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      }));
+      glow.position.set(0, 0, -0.95);
+      glow.scale.set(0.62, 0.62, 1);
+      m.add(glow);
+      m.userData.glow = glow;
+
+      return m;
+    }
+
+    // ------------------------------------------------------------------
+    // 8. СИСТЕМА ЭФФЕКТОВ: ДЫМ, ВЫХЛОП, РАКЕТЫ, ТРАССЕРЫ, КРЫШКИ
+    // ------------------------------------------------------------------
+    const smokeParticles = [];
+    const activeMissiles = [];
+    const flyingCaps = [];
+    const tracers = [];
+
+    function spawnSmoke(pos, vel, sizeStart, sizeEnd, life, colorHex = '#e6e1d4', opacity = 0.72, additive = false) {
+      const mat = new THREE.SpriteMaterial({
+        map: smokeTex,
+        color: colorHex,
+        transparent: true,
+        opacity,
+        blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+        depthWrite: false
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.position.copy(pos);
+      sp.scale.set(sizeStart, sizeStart, 1);
+      scene.add(sp);
+      smokeParticles.push({
+        sprite: sp,
+        vel: vel.clone(),
+        sizeStart,
+        sizeEnd,
+        baseOpacity: opacity,
+        age: 0,
+        life
+      });
+    }
+
+    const blastLight = new THREE.PointLight('#ff9b3d', 0, 14, 1.6);
+    scene.add(blastLight);
+    let blastLightIntensity = 0;
+
+    // ------------------------------------------------------------------
+    // 9. СИНТЕЗАТОР ЗВУКА (Web Audio API — без внешних mp3)
+    // ------------------------------------------------------------------
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!document.getElementById('soundChk').checked) return null;
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    }
+
+    function playMissileSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const dur = 1.6;
+      const bufferSize = Math.floor(ctx.sampleRate * dur);
+      const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        data[i] = (Math.random() * 2 - 1);
+      }
+      const noise = ctx.createBufferSource();
+      noise.buffer = buffer;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(620, ctx.currentTime);
+      filter.frequency.exponentialRampToValueAtTime(160, ctx.currentTime + dur);
+      filter.Q.value = 0.7;
+
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.01, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.45, ctx.currentTime + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+
+      noise.connect(filter).connect(gain).connect(ctx.destination);
+      noise.start();
+
+      // Низкий хлопок вышибного заряда
+      const osc = ctx.createOscillator();
+      const og = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(125, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(34, ctx.currentTime + 0.25);
+      og.gain.setValueAtTime(0.45, ctx.currentTime);
+      og.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
+      osc.connect(og).connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.29);
+    }
+
+    function playPkmShotSound() {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const dur = 0.09;
+      const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 1.8);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const flt = ctx.createBiquadFilter();
+      flt.type = 'lowpass';
+      flt.frequency.value = 1800;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.22, ctx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+      src.connect(flt).connect(g).connect(ctx.destination);
+      src.start();
+    }
+
+    // ------------------------------------------------------------------
+    // 10. СОСТОЯНИЕ, СТРЕЛЬБА, ПЕРЕЗАРЯДКА, УПРАВЛЕНИЕ
+    // ------------------------------------------------------------------
+    const state = {
+      yawDeg: 0,
+      pitchDeg: 4,
+      pkmDeg: 0,
+      speed: 0,
+      trackOffset: 0,
+      recoilPitch: 0,
+      recoilVel: 0,
+      recoilRoll: 0,
+      camShake: 0,
+      antennaSway: 0,
+      antennaVel: 0,
+      pkmBurstLeft: 0,
+      pkmCooldown: 0,
+      pkmRecoil: 0
+    };
+
+    const yawSlider = document.getElementById('yawSlider');
+    const pitchSlider = document.getElementById('pitchSlider');
+    const pkmSlider = document.getElementById('pkmSlider');
+    const speedSlider = document.getElementById('speedSlider');
+    const yawVal = document.getElementById('yawVal');
+    const pitchVal = document.getElementById('pitchVal');
+    const pkmVal = document.getElementById('pkmVal');
+    const speedVal = document.getElementById('speedVal');
+    const pipsEl = document.getElementById('pips').children;
+    const autoRotateChk = document.getElementById('autoRotateChk');
+
+    function syncUI() {
+      yawSlider.value = Math.round(state.yawDeg);
+      pitchSlider.value = Math.round(state.pitchDeg);
+      pkmSlider.value = Math.round(state.pkmDeg);
+      yawVal.textContent = `${Math.round(state.yawDeg)}°`;
+      pitchVal.textContent = `${Math.round(state.pitchDeg)}°`;
+      pkmVal.textContent = `${Math.round(state.pkmDeg)}°`;
+      if (Math.abs(state.speed) < 0.02) speedVal.textContent = 'Стоп';
+      else speedVal.textContent = state.speed > 0 ? `Вперёд ${Math.round(state.speed * 100)}%` : `Назад ${Math.round(-state.speed * 100)}%`;
+
+      for (let i = 0; i < 4; i++) {
+        pipsEl[i].classList.toggle('empty', !launcherSlots[i].loaded);
+      }
+    }
+
+    function fireMissile() {
+      const slot = launcherSlots.find(s => s.loaded);
+      if (!slot) {
+        reloadAll();
+        return;
+      }
+      slot.loaded = false;
+      syncUI();
+      playMissileSound();
+
+      // Мировые координаты и направление выстрела
+      launcherPivot.updateWorldMatrix(true, false);
+      const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(
+        slot.group.getWorldQuaternion(new THREE.Quaternion())
+      ).normalize();
+      const muzzlePos = slot.muzzleLocal.clone().applyMatrix4(slot.group.matrixWorld);
+      const exhaustPos = slot.exhaustLocal.clone().applyMatrix4(slot.group.matrixWorld);
+
+      // Отстрел Х-образной крышки
+      slot.cap.visible = false;
+      const capClone = new THREE.Mesh(slot.cap.geometry, matCapX);
+      slot.cap.getWorldPosition(capClone.position);
+      slot.cap.getWorldQuaternion(capClone.quaternion);
+      scene.add(capClone);
+      flyingCaps.push({
+        mesh: capClone,
+        vel: dir.clone().multiplyScalar(8.5).add(new THREE.Vector3((Math.random()-0.5)*2, 2.5, (Math.random()-0.5)*2)),
+        angVel: new THREE.Vector3(Math.random()*12-6, Math.random()*12-6, Math.random()*12-6),
+        age: 0
+      });
+
+      // Запуск ракеты 9М37М
+      const missile = createMissileMesh();
+      missile.position.copy(muzzlePos);
+      missile.quaternion.copy(slot.group.getWorldQuaternion(new THREE.Quaternion()));
+      scene.add(missile);
+      activeMissiles.push({
+        mesh: missile,
+        dir: dir.clone(),
+        speed: 4.5,
+        age: 0,
+        trailTimer: 0
+      });
+
+      // Мощный дымовой выхлоп СЗАДИ ТПК (как на артеimage_3d70ea!)
+      for (let i = 0; i < 16; i++) {
+        const spread = new THREE.Vector3(
+          (Math.random() - 0.5) * 3.0,
+          (Math.random() - 0.5) * 2.6 + 0.6,
+          (Math.random() - 0.5) * 3.0
+        );
+        const vel = dir.clone().multiplyScalar(-5.5 - Math.random() * 5.0).add(spread);
+        const isWarm = i < 6;
+        spawnSmoke(
+          exhaustPos.clone().add(spread.clone().multiplyScalar(0.08)),
+          vel,
+          isWarm ? 0.35 : 0.45,
+          isWarm ? 1.55 : 2.9,
+          isWarm ? 0.45 : 1.7 + Math.random() * 0.9,
+          isWarm ? '#ffcc7a' : '#e6ddd0',
+          isWarm ? 0.85 : 0.68,
+          isWarm
+        );
+      }
+
+      // Облачко дыма СПЕРЕДИ на срезе ТПК
+      for (let i = 0; i < 8; i++) {
+        const spread = new THREE.Vector3((Math.random()-0.5)*1.4, (Math.random()-0.5)*1.4, (Math.random()-0.5)*1.4);
+        spawnSmoke(
+          muzzlePos,
+          dir.clone().multiplyScalar(2.4 + Math.random()*2.5).add(spread),
+          0.25,
+          1.4 + Math.random()*0.6,
+          0.95 + Math.random()*0.4,
+          '#f2ece2',
+          0.66,
+          false
+        );
+      }
+
+      // Яркая вспышка света
+      blastLight.position.copy(exhaustPos).addScaledVector(dir, -0.4);
+      blastLightIntensity = 12.0;
+
+      // Отдача подвески, раскачка антенн и лёгкая встряска камеры
+      const worldDirXZ = new THREE.Vector3(dir.x, 0, dir.z);
+      state.recoilVel += -0.35 * Math.cos(THREE.MathUtils.degToRad(state.yawDeg));
+      state.recoilRoll = 0.018 * Math.sin(THREE.MathUtils.degToRad(state.yawDeg)) * Math.sign(slot.group.position.x || 1);
+      state.antennaVel += 3.2;
+      state.camShake = Math.min(0.12, state.camShake + 0.065);
+    }
+
+    function reloadAll() {
+      launcherSlots.forEach(s => {
+        s.loaded = true;
+        s.cap.visible = true;
+        s.cap.position.copy(s.capHome);
+      });
+      syncUI();
+    }
+
+    function firePkmSingle() {
+      pkmGunPivot.updateWorldMatrix(true, false);
+      const pos = pkmMuzzle.getWorldPosition(new THREE.Vector3());
+      const q = pkmGunPivot.getWorldQuaternion(new THREE.Quaternion());
+      const dir = new THREE.Vector3(0, 0, 1).applyQuaternion(q).normalize();
+
+      const bolt = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.014, 0.014, 0.85, 6),
+        new THREE.MeshBasicMaterial({ color: '#ffdf78' })
+      );
+      bolt.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      bolt.position.copy(pos).addScaledVector(dir, 0.45);
+      scene.add(bolt);
+      tracers.push({ mesh: bolt, vel: dir.multiplyScalar(48), age: 0 });
+
+      pkmFlashMat.opacity = 0.95;
+      pkmFlash.material.rotation = Math.random() * Math.PI * 2;
+      state.pkmRecoil = 0.04;
+      playPkmShotSound();
+
+      spawnSmoke(
+        pos,
+        new THREE.Vector3((Math.random()-0.5)*0.6, 0.7, (Math.random()-0.5)*0.6),
+        0.08, 0.34, 0.35, '#dddad2', 0.38, false
+      );
+    }
+
+    // Привязка UI
+    yawSlider.addEventListener('input', () => { state.yawDeg = +yawSlider.value; syncUI(); });
+    pitchSlider.addEventListener('input', () => { state.pitchDeg = +pitchSlider.value; syncUI(); });
+    pkmSlider.addEventListener('input', () => { state.pkmDeg = +pkmSlider.value; syncUI(); });
+    speedSlider.addEventListener('input', () => { state.speed = +speedSlider.value; syncUI(); });
+    document.getElementById('fireBtn').addEventListener('click', fireMissile);
+    document.getElementById('pkmBtn').addEventListener('click', () => { state.pkmBurstLeft = 8; });
+    document.getElementById('reloadBtn').addEventListener('click', reloadAll);
+    document.getElementById('toggleHud').addEventListener('click', (e) => {
+      const hud = document.getElementById('hud');
+      hud.classList.toggle('collapsed');
+      e.target.textContent = hud.classList.contains('collapsed') ? '+' : '−';
+    });
+
+    // Пресеты камеры
+    const camPresets = {
+      hero:   { pos: new THREE.Vector3( 5.6, 2.35,  5.25), tgt: new THREE.Vector3(0, 1.38, -0.05) },
+      front:  { pos: new THREE.Vector3(-0.3, 1.95,  6.80), tgt: new THREE.Vector3(0, 1.45,  0.00) },
+      turret: { pos: new THREE.Vector3( 3.2, 3.30,  2.55), tgt: new THREE.Vector3(0, 2.58, -0.15) },
+      rear:   { pos: new THREE.Vector3(-4.8, 2.55, -5.60), tgt: new THREE.Vector3(0, 1.40, -0.25) }
+    };
+    let camTransition = null;
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        const p = camPresets[btn.dataset.cam];
+        camTransition = { toPos: p.pos.clone(), toTgt: p.tgt.clone() };
+      });
+    });
+    controls.addEventListener('start', () => { camTransition = null; });
+
+    // Клавиатура
+    const keys = {};
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (e.code === 'Space') { e.preventDefault(); fireMissile(); }
+      if (e.code === 'KeyR') reloadAll();
+      if (e.code === 'KeyF') state.pkmBurstLeft = Math.max(state.pkmBurstLeft, 5);
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    syncUI();
+
+    // ------------------------------------------------------------------
+    // 11. ОСНОВНОЙ ЦИКЛ АНИМАЦИИ
+    // ------------------------------------------------------------------
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      // Управление с клавиатуры (A/D или стрелки -> башня, W/S -> подъём ПУ)
+      let uiDirty = false;
+      if (keys['KeyA'] || keys['ArrowLeft'])  { state.yawDeg += 52 * dt; uiDirty = true; }
+      if (keys['KeyD'] || keys['ArrowRight']) { state.yawDeg -= 52 * dt; uiDirty = true; }
+      if (keys['KeyW'] || keys['ArrowUp'])    { state.pitchDeg = Math.min(80, state.pitchDeg + 38 * dt); uiDirty = true; }
+      if (keys['KeyS'] || keys['ArrowDown'])  { state.pitchDeg = Math.max(-5, state.pitchDeg - 38 * dt); uiDirty = true; }
+      if (state.yawDeg > 180) state.yawDeg -= 360;
+      if (state.yawDeg < -180) state.yawDeg += 360;
+      if (uiDirty) syncUI();
+
+      // Применение углов башни, ПУ (отрицательный X поднимает нос вверх!) и ПКМ
+      turretGroup.rotation.y = THREE.MathUtils.degToRad(state.yawDeg);
+      launcherPivot.rotation.x = -THREE.MathUtils.degToRad(state.pitchDeg);
+      pkmGunPivot.rotation.y = THREE.MathUtils.degToRad(state.pkmDeg);
+
+      // Вращение катков и перематывание гусениц
+      if (Math.abs(state.speed) > 0.005) {
+        const linearV = state.speed * 3.8; // м/с
+        state.trackOffset += linearV * dt;
+        updateTracks(state.trackOffset);
+        rotatingWheels.forEach(rw => {
+          rw.mesh.rotation.x += (linearV / rw.r) * dt;
+        });
+        // Лёгкая микровибрация корпуса при езде
+        chassisGroup.position.y = Math.sin(performance.now() * 0.025) * 0.008 * Math.abs(state.speed);
+      } else {
+        chassisGroup.position.y *= 0.9;
+      }
+
+      // Пружинная отдача подвески корпуса
+      const k = 32, damp = 6.5;
+      state.recoilVel += (-k * state.recoilPitch - damp * state.recoilVel) * dt;
+      state.recoilPitch += state.recoilVel * dt;
+      state.recoilRoll *= Math.exp(-5.0 * dt);
+      chassisGroup.rotation.x = state.recoilPitch * 0.25;
+      chassisGroup.rotation.z = state.recoilRoll;
+
+      // Покачивание антенн
+      const swayTarget = Math.sin(performance.now() * 0.004) * (0.015 + Math.abs(state.speed) * 0.06);
+      state.antennaVel += (-26 * (state.antennaSway - swayTarget) - 3.6 * state.antennaVel) * dt;
+      state.antennaSway += state.antennaVel * dt;
+      antennaPivots.forEach((ap, idx) => {
+        ap.rotation.x = state.antennaSway + state.speed * 0.08 * (idx === 0 ? 1 : 0.7);
+        ap.rotation.z = Math.sin(performance.now() * 0.003 + idx) * 0.018;
+      });
+
+      // Очередь из ПКМ
+      if (state.pkmBurstLeft > 0) {
+        state.pkmCooldown -= dt;
+        if (state.pkmCooldown <= 0) {
+          firePkmSingle();
+          state.pkmBurstLeft--;
+          state.pkmCooldown = 0.095;
+        }
+      }
+      if (pkmFlashMat.opacity > 0.01) pkmFlashMat.opacity *= Math.exp(-26 * dt);
+      state.pkmRecoil *= Math.exp(-18 * dt);
+      pkmGunPivot.position.z = -state.pkmRecoil;
+
+      // Затухание света от выстрела
+      if (blastLightIntensity > 0.05) {
+        blastLightIntensity *= Math.exp(-8.5 * dt);
+        blastLight.intensity = blastLightIntensity;
+      } else {
+        blastLight.intensity = 0;
+      }
+
+      // Летящие ракеты
+      for (let i = activeMissiles.length - 1; i >= 0; i--) {
+        const m = activeMissiles[i];
+        m.age += dt;
+        m.speed = Math.min(46, m.speed + 42 * dt);
+        m.mesh.position.addScaledVector(m.dir, m.speed * dt);
+        const flick = 0.85 + Math.random() * 0.35;
+        m.mesh.userData.flame.scale.set(flick, 0.9 + Math.random() * 0.4, flick);
+        m.mesh.userData.glow.scale.set(0.55 * flick, 0.55 * flick, 1);
+
+        // Дымовой шлейф за ракетой
+        m.trailTimer += dt;
+        if (m.trailTimer >= 0.018) {
+          m.trailTimer = 0;
+          const tail = m.mesh.position.clone().addScaledVector(m.dir, -1.05);
+          spawnSmoke(
+            tail,
+            new THREE.Vector3((Math.random()-0.5)*0.5, 0.35, (Math.random()-0.5)*0.5),
+            0.22, 1.15, 1.6 + Math.random()*0.6, '#ece9e0', 0.58, false
+          );
+        }
+        if (m.age > 3.2 || m.mesh.position.length() > 85) {
+          scene.remove(m.mesh);
+          activeMissiles.splice(i, 1);
+        }
+      }
+
+      // Дым и облака выхлопа
+      for (let i = smokeParticles.length - 1; i >= 0; i--) {
+        const p = smokeParticles[i];
+        p.age += dt;
+        const t = p.age / p.life;
+        if (t >= 1) {
+          scene.remove(p.sprite);
+          p.sprite.material.dispose();
+          smokeParticles.splice(i, 1);
+          continue;
+        }
+        p.vel.multiplyScalar(Math.exp(-2.1 * dt));
+        p.vel.y += 0.45 * dt;
+        p.sprite.position.addScaledVector(p.vel, dt);
+        const sc = THREE.MathUtils.lerp(p.sizeStart, p.sizeEnd, Math.pow(t, 0.65));
+        p.sprite.scale.set(sc, sc, 1);
+        p.sprite.material.opacity = p.baseOpacity * (1 - t);
+      }
+
+      // Сорванные Х-образные крышки
+      for (let i = flyingCaps.length - 1; i >= 0; i--) {
+        const c = flyingCaps[i];
+        c.age += dt;
+        c.vel.y -= 9.8 * dt;
+        c.mesh.position.addScaledVector(c.vel, dt);
+        c.mesh.rotation.x += c.angVel.x * dt;
+        c.mesh.rotation.y += c.angVel.y * dt;
+        c.mesh.rotation.z += c.angVel.z * dt;
+        if (c.mesh.position.y < 0.14) {
+          c.mesh.position.y = 0.14;
+          c.vel.y *= -0.35;
+          c.vel.x *= 0.6;
+          c.vel.z *= 0.6;
+          c.angVel.multiplyScalar(0.5);
+        }
+        if (c.age > 4.5) {
+          scene.remove(c.mesh);
+          flyingCaps.splice(i, 1);
+        }
+      }
+
+      // Трассеры ПКМ
+      for (let i = tracers.length - 1; i >= 0; i--) {
+        const tr = tracers[i];
+        tr.age += dt;
+        tr.mesh.position.addScaledVector(tr.vel, dt);
+        if (tr.age > 1.2) {
+          scene.remove(tr.mesh);
+          tr.mesh.geometry.dispose();
+          tr.mesh.material.dispose();
+          tracers.splice(i, 1);
+        }
+      }
+
+      // Плавный переход камеры по кнопкам
+      if (camTransition) {
+        camera.position.lerp(camTransition.toPos, Math.min(1, dt * 6));
+        controls.target.lerp(camTransition.toTgt, Math.min(1, dt * 6));
+        if (camera.position.distanceTo(camTransition.toPos) < 0.04) camTransition = null;
+      }
+
+      controls.autoRotate = autoRotateChk.checked;
+      controls.autoRotateSpeed = 0.9;
+      controls.update();
+
+      // Лёгкая тряска камеры в момент пуска
+      if (state.camShake > 0.002) {
+        const ox = (Math.random() - 0.5) * state.camShake;
+        const oy = (Math.random() - 0.5) * state.camShake;
+        camera.position.x += ox;
+        camera.position.y += oy;
+        renderer.render(scene, camera);
+        camera.position.x -= ox;
+        camera.position.y -= oy;
+        state.camShake *= Math.exp(-9.0 * dt);
+      } else {
+        renderer.render(scene, camera);
+      }
+    }
+    animate();
+  </script>
+</body>
+</html>
