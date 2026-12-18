@@ -364,12 +364,27 @@ window.PVO = window.PVO || {};
     };
   }
 
+  function castsBoxShadow(w, h, d) {
+    const width = Math.abs(w);
+    const height = Math.abs(h);
+    const depth = Math.abs(d);
+    return Math.max(width, height, depth) >= 0.3 &&
+      width * height + width * depth + height * depth >= 0.24;
+  }
+
+  function castsCylinderShadow(rTop, rBottom, height) {
+    const radius = Math.max(Math.abs(rTop), Math.abs(rBottom));
+    const length = Math.abs(height);
+    return Math.max(radius * 2, length) >= 0.3 &&
+      Math.PI * radius * (radius + length) >= 0.18;
+  }
+
   function addBox(parent, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
     m.position.set(x, y, z);
     m.rotation.set(rx, ry, rz);
-    m.castShadow = true;
-    m.receiveShadow = true;
+    m.castShadow = castsBoxShadow(w, h, d);
+    m.receiveShadow = m.castShadow;
     parent.add(m);
     return m;
   }
@@ -378,8 +393,8 @@ window.PVO = window.PVO || {};
     const m = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBot, h, segs), mat);
     m.position.set(x, y, z);
     m.rotation.set(rx, ry, rz);
-    m.castShadow = true;
-    m.receiveShadow = true;
+    m.castShadow = castsCylinderShadow(rTop, rBot, h);
+    m.receiveShadow = m.castShadow;
     parent.add(m);
     return m;
   }

@@ -59,7 +59,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=20261218-1841">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=20261218-1841">
   <link rel="manifest" href="manifest.json?v=20261218-1841">
-  <link rel="stylesheet" href="css/style.css?v=20261218-2442">
+  <link rel="stylesheet" href="css/style.css?v=20261219-0035">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body class="auth-pending">
@@ -179,20 +179,26 @@
   <div id="interact-prompt"></div>
   <div id="reward-popup">+$250</div>
 
+  <div id="vehicle-speedometer" role="status" aria-label="Скорость" data-i18n-aria-label="speedometerLabel" hidden>
+    <i class="fa-solid fa-gauge-high" aria-hidden="true"></i>
+    <strong id="vehicle-speed-value">0</strong>
+    <span data-i18n="speedometerUnit">км/ч</span>
+  </div>
+
   <button id="controls-toggle" type="button" aria-label="Управление" aria-expanded="true" aria-controls="controls-hint" data-i18n-aria-label="controlsButton">
-    <i class="fa-solid fa-keyboard" aria-hidden="true"></i><span class="sr-only" data-i18n="controlsButton">Управление</span>
+    <i class="fa-solid fa-circle-question" aria-hidden="true"></i><span class="sr-only" data-i18n="controlsButton">Управление</span>
   </button>
   <div id="controls-hint">
-    <div class="controls-caption"><i class="fa-solid fa-keyboard" aria-hidden="true"></i><span data-i18n="controlsCaption">УПРАВЛЕНИЕ · ПРОБЕЛ — СКРЫТЬ</span></div>
+    <div class="controls-caption"><i class="fa-solid fa-gamepad" aria-hidden="true"></i><span data-i18n="controlsCaption">УПРАВЛЕНИЕ · ПРОБЕЛ/КНОПКА: СКРЫТЬ</span></div>
     <ul class="controls-desktop">
-      <li data-i18n="controls1">Мышь — прицел · ЛКМ — огонь · ПКМ — зум</li>
-      <li data-i18n="controls2">E / F — турель · G — сесть/выйти из пикапа · WASD — ходьба/езда · R — перезарядка · ESC — меню</li>
-      <li class="controls-zrk" data-i18n="zrkControlsHint" hidden>Держите цель внутри квадрата прицела до захвата · ЛКМ — пуск · R — перезарядка.</li>
+      <li data-i18n="controls1">Мышь: прицел · ЛКМ: огонь · ПКМ: зум</li>
+      <li data-i18n="controls2">WASD: движение · E/F: турель · G: пикап · R: перезарядка · Esc: меню</li>
+      <li class="controls-zrk" data-i18n="zrkControlsHint" hidden>Захват: держите цель в рамке до зелёного · ЛКМ: пуск · R: перезарядка</li>
     </ul>
     <ul class="controls-touch">
-      <li data-i18n="touchControls1">Свайп — прицел · удерживать «Огонь» — стрелять</li>
-      <li data-i18n="touchControls2">Стик — ходьба · руль и педали — управление машиной · кнопка авто — сесть/выйти · E / F — турель · R — перезарядка</li>
-      <li class="controls-zrk" data-i18n="zrkTouchControlsHint" hidden>Держите цель в квадрате прицела · нажмите «Пуск» · R — перезарядка.</li>
+      <li data-i18n="touchControls1">Свайп: прицел · Огонь: удерживать</li>
+      <li data-i18n="touchControls2">Стик: ходьба · Прыжок: кнопка рядом · Машина: руль и педали · E/F: турель · R: перезарядка</li>
+      <li class="controls-zrk" data-i18n="zrkTouchControlsHint" hidden>Захват: держите цель в рамке · пуск и перезарядка: экранные кнопки</li>
     </ul>
   </div>
   <div id="touch-controls" aria-label="Touch controls">
@@ -312,6 +318,11 @@
   <div id="panel-settings" class="modal-panel fullscreen-panel" hidden>
     <button id="btn-settings-back" class="menu-btn secondary screen-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="back">Назад</span></button>
     <h2><i class="fa-solid fa-gear heading-icon" aria-hidden="true"></i><span data-i18n="settingsTitle">НАСТРОЙКИ</span></h2>
+    <div id="touch-layout-setting" class="setting-row">
+      <button id="btn-touch-layout" class="menu-btn secondary" type="button">
+        <i class="fa-solid fa-arrows-up-down-left-right" aria-hidden="true"></i><span data-i18n="touchLayout">Настроить кнопки управления</span>
+      </button>
+    </div>
     <div class="setting-row">
       <label for="set-sens"><i class="fa-solid fa-computer-mouse label-icon" aria-hidden="true"></i><span data-i18n="sensitivity">Чувствительность мыши</span> (<span id="val-sens">1.0</span>x)</label>
       <input id="set-sens" type="range" min="0.3" max="2.5" step="0.1" value="1.0">
@@ -351,11 +362,6 @@
     <div class="setting-row">
       <label for="set-invert"><i class="fa-solid fa-arrows-up-down label-icon" aria-hidden="true"></i><span data-i18n="invertY">Инверсия оси Y</span></label>
       <input id="set-invert" type="checkbox">
-    </div>
-    <div id="touch-layout-setting" class="setting-row">
-      <button id="btn-touch-layout" class="menu-btn secondary" type="button">
-        <i class="fa-solid fa-arrows-up-down-left-right" aria-hidden="true"></i><span data-i18n="touchLayout">Настроить кнопки управления</span>
-      </button>
     </div>
   </div>
 
@@ -618,23 +624,23 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="js/firebase-config.js?v=20261218-1841"></script>
-<script src="js/config.js?v=20261218-2442"></script>
+<script src="js/config.js?v=20261219-0034"></script>
 <script src="js/armament.js?v=20261218-2145"></script>
 <script src="js/quests.js?v=20261218-2210"></script>
 <script src="js/shop.js?v=20261218-1937"></script>
 <script src="js/textures.js?v=20261218-1841"></script>
 <script src="js/audio.js?v=20261218-1945"></script>
-<script src="js/world.js?v=20261218-2330"></script>
+<script src="js/world.js?v=20261219-0025"></script>
 <script src="js/daynight.js?v=20261218-2010"></script>
 <script src="js/machinegun-model.js?v=20261218-1841"></script>
 <script src="js/zrk-launcher-model.js?v=20261218-1841"></script>
 <script src="js/strela10-model.js?v=20261218-2325"></script>
-<script src="js/pickup-model1.js?v=20261218-1841"></script>
-<script src="js/pickup-model2.js?v=20261218-1841"></script>
-<script src="js/pickup-model3.js?v=20261218-1841"></script>
-<script src="js/entities.js?v=20261218-2325"></script>
-<script src="js/hud.js?v=20261218-2442"></script>
-<script src="js/main.js?v=20261218-2322"></script>
+<script src="js/pickup-model1.js?v=20261219-0025"></script>
+<script src="js/pickup-model2.js?v=20261219-0025"></script>
+<script src="js/pickup-model3.js?v=20261219-0025"></script>
+<script src="js/entities.js?v=20261219-0025"></script>
+<script src="js/hud.js?v=20261219-0035"></script>
+<script src="js/main.js?v=20261219-0036"></script>
 <script src="js/auth.js?v=20261218-2145"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@
   const hasFinePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
   PVO.isTouchDevice = !!hasCoarsePointer ||
     (!hasFinePointer && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window));
+  document.documentElement.classList.toggle('touch-device', PVO.isTouchDevice);
   PVO.initWorld();
   PVO.initEntities();
   PVO.ui.initMenuBindings();
@@ -39,6 +40,8 @@
     hard: { minSpeed: 32, maxSpeed: 44, attackChance: 0.5, deathChance: 0.24 },
     dangerous: { minSpeed: 48, maxSpeed: 65, attackChance: 0.82, deathChance: 0.4 }
   };
+  const CRITICAL_12_7_HIT_CHANCE = 0.04;
+  const DRONE_IGNITION_CHANCE = 0.4;
 
   const state = {
     playing: false,
@@ -126,16 +129,63 @@
   menuShowcaseRimLight.position.set(5, 4, -6);
   menuShowcaseScene.add(menuShowcaseRimLight);
 
+  function createMenuShowcasePlatformTexture() {
+    const size = PVO.isTouchDevice ? 256 : 512;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = size;
+    const context = canvas.getContext('2d');
+    const image = context.createImageData(size, size);
+    let seed = 93751;
+    for (let index = 0; index < image.data.length; index += 4) {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      const grain = (seed & 15) - 7;
+      image.data[index] = 126 + grain;
+      image.data[index + 1] = 131 + grain;
+      image.data[index + 2] = 136 + grain;
+      image.data[index + 3] = 255;
+    }
+    context.putImageData(image, 0, 0);
+
+    const center = size / 2;
+    context.lineWidth = Math.max(1, size / 320);
+    context.strokeStyle = 'rgba(38, 44, 49, .24)';
+    [0.3, 0.58, 0.88].forEach(radius => {
+      context.beginPath();
+      context.arc(center, center, center * radius, 0, Math.PI * 2);
+      context.stroke();
+    });
+    for (let index = 0; index < 12; index++) {
+      const angle = index * Math.PI / 6;
+      const inner = center * 0.61;
+      const outer = center * 0.86;
+      context.beginPath();
+      context.moveTo(center + Math.cos(angle) * inner, center + Math.sin(angle) * inner);
+      context.lineTo(center + Math.cos(angle) * outer, center + Math.sin(angle) * outer);
+      context.stroke();
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    if (THREE.SRGBColorSpace) texture.colorSpace = THREE.SRGBColorSpace;
+    else texture.encoding = THREE.sRGBEncoding;
+    return texture;
+  }
+
   const menuShowcasePlatform = new THREE.Group();
   const platformBase = new THREE.Mesh(
     new THREE.CylinderGeometry(3.55, 3.72, 0.28, 64),
-    new THREE.MeshStandardMaterial({ color: 0x101714, metalness: 0.48, roughness: 0.72 })
+    new THREE.MeshStandardMaterial({ color: 0x555a5f, metalness: 0.24, roughness: 0.82 })
   );
   platformBase.position.y = -0.18;
   menuShowcasePlatform.add(platformBase);
+  const platformSurfaceTexture = createMenuShowcasePlatformTexture();
   const platformTop = new THREE.Mesh(
     new THREE.CylinderGeometry(3.28, 3.5, 0.08, 64),
-    new THREE.MeshStandardMaterial({ color: 0x1b2420, metalness: 0.42, roughness: 0.72 })
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: platformSurfaceTexture,
+      metalness: 0.16,
+      roughness: 0.9
+    })
   );
   platformTop.position.y = -0.01;
   menuShowcasePlatform.add(platformTop);
@@ -144,10 +194,10 @@
   const platformRing = new THREE.Mesh(
     new THREE.TorusGeometry(3.36, 0.035, 8, 96),
     new THREE.MeshStandardMaterial({
-      color: 0x4d8068,
-      emissive: 0x06150d,
-      metalness: 0.42,
-      roughness: 0.58
+      color: 0x9ba1a5,
+      emissive: 0x101316,
+      metalness: 0.34,
+      roughness: 0.68
     })
   );
   platformRing.rotation.x = Math.PI / 2;
@@ -155,11 +205,23 @@
   platformTrim.add(platformRing);
   const platformInnerRing = new THREE.Mesh(
     new THREE.TorusGeometry(2.98, 0.012, 6, 96),
-    new THREE.MeshStandardMaterial({ color: 0x806c3b, metalness: 0.5, roughness: 0.64 })
+    new THREE.MeshStandardMaterial({ color: 0x777e83, metalness: 0.3, roughness: 0.76 })
   );
   platformInnerRing.rotation.x = Math.PI / 2;
   platformInnerRing.position.y = 0.036;
   platformTrim.add(platformInnerRing);
+  const platformBoltGeometry = new THREE.CylinderGeometry(0.035, 0.035, 0.018, 8);
+  const platformBoltMaterial = new THREE.MeshStandardMaterial({
+    color: 0xb5b9bb,
+    metalness: 0.62,
+    roughness: 0.42
+  });
+  for (let index = 0; index < 16; index++) {
+    const angle = index * Math.PI / 8;
+    const bolt = new THREE.Mesh(platformBoltGeometry, platformBoltMaterial);
+    bolt.position.set(Math.cos(angle) * 3.08, 0.044, Math.sin(angle) * 3.08);
+    platformTrim.add(bolt);
+  }
   menuShowcaseScene.add(menuShowcasePlatform);
 
   const menuShowcaseVehicle = new THREE.Group();
@@ -1695,7 +1757,8 @@
     const passAngle = spawnAngle + Math.PI / 2;
     const passOffset = mode === 'attack' ? 0 : (Math.random() < 0.5 ? -1 : 1) * (35 + Math.random() * 85);
     const selectedAmmo = PVO.AMMUNITION_BY_ID[state.ammoType];
-    const droneMaxHp = Math.max(1, selectedAmmo.hitsToDestroy - (PVO.profile.owned.bzt ? 1 : 0));
+    const bztReduction = PVO.profile.owned.bzt && state.ammoType !== '12-7x108' ? 1 : 0;
+    const droneMaxHp = Math.max(1, selectedAmmo.hitsToDestroy - bztReduction);
 
     for (let i = 0; i < groupSize; i++) {
       state.dronesToSpawn--;
@@ -1734,6 +1797,8 @@
         phase: Math.random() * Math.PI * 2,
         alive: true,
         dying: false,
+        burning: false,
+        hitsTaken: 0,
         spinRate: 0,
         smokeTimer: 0,
         age: 0
@@ -2141,6 +2206,7 @@
   const driveCameraLookAtDesired = new THREE.Vector3();
   const driveWheelLocal = new THREE.Vector3();
   const driveWheelGrounds = [];
+  const MAX_PICKUP_SUSPENSION_COMPRESSION = 0.07;
   const zrkProjectedPosition = new THREE.Vector3();
   const zrkCameraWorldPosition = new THREE.Vector3();
   const zrkLeadOffset = new THREE.Vector3();
@@ -2221,7 +2287,14 @@
 
     driveStartPosition.y += 1;
     driveNextPosition.y += 1;
-    if (PVO.getHighriseImpactPoint(driveStartPosition, driveNextPosition, 2.4)) {
+    const buildingImpact = PVO.activeVehicleId === 'strela10'
+      ? PVO.getHighriseImpactPoint(driveStartPosition, driveNextPosition, 2.4)
+      : PVO.getPickupBuildingImpactPoint(
+        driveStartPosition,
+        driveNextPosition,
+        driveHeading
+      );
+    if (buildingImpact) {
       state.vehicleSpeed = 0;
       return;
     }
@@ -2320,7 +2393,8 @@
         .applyEuler(pickup.rotation);
       targetBodyHeight = Math.max(
         targetBodyHeight,
-        driveWheelGrounds[i] + suspension.radius - driveWheelLocal.y - 0.58 * verticalScale
+        driveWheelGrounds[i] + suspension.radius - driveWheelLocal.y -
+          MAX_PICKUP_SUSPENSION_COMPRESSION * verticalScale
       );
     }
     pickup.position.y += (targetBodyHeight - pickup.position.y) * suspensionAlpha;
@@ -2336,7 +2410,7 @@
       const travel = THREE.MathUtils.clamp(
         (targetCenterY - currentCenterY) / verticalScale,
         -0.48,
-        0.58
+        MAX_PICKUP_SUSPENSION_COMPRESSION
       );
       wheel.position.y = suspension.restY + travel;
     }
@@ -2879,8 +2953,17 @@
           if (d.hp < d.maxHp) {
             d.smokeTimer -= dt;
             if (d.smokeTimer <= 0) {
-              d.smokeTimer = 0.06;
-              spawnParticle(d.pos, new THREE.Vector3(0, 1.5, 0), 0x3b3835, 0.9, 0.9, 1.0, true);
+              d.smokeTimer = d.burning ? 0.22 : 0.4;
+              if (d.burning) {
+                const flameVelocity = new THREE.Vector3(
+                  (Math.random() - 0.5) - d.vel.x * 0.06,
+                  1.1 + Math.random() * 0.7,
+                  (Math.random() - 0.5) - d.vel.z * 0.06
+                );
+                spawnParticle(d.pos, flameVelocity, 0xff6b14, 1.05, 0.48, 1.4, true, 0.88);
+              } else {
+                spawnParticle(d.pos, new THREE.Vector3(0, 1.5, 0), 0x3b3835, 0.9, 0.9, 1.0, true);
+              }
             }
           }
 
@@ -3009,7 +3092,16 @@
           if (!d.alive) continue;
           if (segmentHitsSphere(b.prevPos, b.pos, d.pos, 3.3, bulletImpact)) {
             hit = true;
-            d.hp--;
+            d.hitsTaken++;
+            const isLuckyHit = state.ammoType === '12-7x108' && d.hitsTaken <= 2 &&
+              Math.random() < CRITICAL_12_7_HIT_CHANCE;
+            if (isLuckyHit) d.hp = d.hitsTaken === 1 ? 1 : 0;
+            else d.hp--;
+            if (d.hp > 0 && !d.burning && Math.random() < DRONE_IGNITION_CHANCE) {
+              d.burning = true;
+              d.speed *= 0.65;
+              d.vel.multiplyScalar(0.65);
+            }
             for (let s = 0; s < 8; s++) {
               const sv = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5)
                 .normalize().multiplyScalar(14 + Math.random() * 24);

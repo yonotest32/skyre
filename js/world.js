@@ -1880,6 +1880,60 @@ window.PVO = window.PVO || {};
     return Number.isFinite(earliestHit) ? start.clone().lerp(end, earliestHit) : null;
   };
 
+  PVO.getPickupBuildingImpactPoint = function (
+    start,
+    end,
+    heading,
+    halfLength = 2.9,
+    halfWidth = 1.15,
+    halfHeight = 1.2
+  ) {
+    if (!highriseHitboxes.length) return null;
+
+    const broadRadius = Math.hypot(halfLength, halfWidth);
+    if (
+      segmentAabbEntry(
+        start.x, start.y, start.z, end.x, end.y, end.z,
+        townBounds.minX - broadRadius, townBounds.maxX + broadRadius,
+        townBounds.minY - halfHeight, townBounds.maxY + halfHeight,
+        townBounds.minZ - broadRadius, townBounds.maxZ + broadRadius
+      ) === null
+    ) {
+      return null;
+    }
+
+    let earliestHit = Infinity;
+    for (let i = 0; i < highriseHitboxes.length; i++) {
+      const building = highriseHitboxes[i];
+      const relativeHeading = heading - Math.atan2(building.sin, building.cos);
+      const sinHeading = Math.abs(Math.sin(relativeHeading));
+      const cosHeading = Math.abs(Math.cos(relativeHeading));
+      const extentX = halfLength * sinHeading + halfWidth * cosHeading;
+      const extentZ = halfLength * cosHeading + halfWidth * sinHeading;
+      const startX = start.x - building.x;
+      const startZ = start.z - building.z;
+      const endX = end.x - building.x;
+      const endZ = end.z - building.z;
+      const entry = segmentAabbEntry(
+        startX * building.cos - startZ * building.sin,
+        start.y - building.baseY,
+        startX * building.sin + startZ * building.cos,
+        endX * building.cos - endZ * building.sin,
+        end.y - building.baseY,
+        endX * building.sin + endZ * building.cos,
+        -building.halfWidth - extentX,
+        building.halfWidth + extentX,
+        -halfHeight,
+        building.height + halfHeight,
+        -building.halfDepth - extentZ,
+        building.halfDepth + extentZ
+      );
+      if (entry !== null && entry < earliestHit) earliestHit = entry;
+    }
+
+    return Number.isFinite(earliestHit) ? start.clone().lerp(end, earliestHit) : null;
+  };
+
   // ------------------------------------------------------------------
   // ЧЕТЫРЁХСКАТНАЯ ВАЛЬМОВАЯ КРЫША (единичный меш для инстансинга)
   // ------------------------------------------------------------------
@@ -2009,7 +2063,7 @@ window.PVO = window.PVO || {};
         fullH += rH;
       }
 
-      registerBuildingBounds(x, z, groundY - 1.5, (w + 1.0) * 0.5, (d + 1.0) * 0.5, fullH + 1.5, rot);
+      registerBuildingBounds(x, z, groundY, w * 0.5, d * 0.5, fullH, rot);
     }
 
     // --- 1. ЗАГОРОДНЫЙ ПРИГОРОД (южный берег реки, до моста — создаёт плавный переход «за городом») ---
@@ -2211,33 +2265,43 @@ window.PVO = window.PVO || {};
       const stoneMat = new THREE.MeshStandardMaterial({ map: wTex.civicStone, roughness: 0.84, metalness: 0.05 });
       const spireMat = addSnowDust(new THREE.MeshStandardMaterial({ color: 0x344c44, roughness: 0.62, metalness: 0.35 }), 0.62, 0.36, 0.35);
 
-      const hall = new THREE.Mesh(new THREE.BoxGeometry(20, 12.5, 13), stoneMat);
-      hall.position.y = 5.0;
-      grp.add(hall);
+      const structure = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), stoneMat, 2);
+      const structureTransform = new THREE.Object3D();
+      [
+        { position: [0, 5.0, 0], scale: [20, 12.5, 13] },
+        { position: [0, 11.5, 0.8], scale: [6.2, 23.0, 6.2] }
+      ].forEach((part, index) => {
+        structureTransform.position.set(...part.position);
+        structureTransform.scale.set(...part.scale);
+        structureTransform.updateMatrix();
+        structure.setMatrixAt(index, structureTransform.matrix);
+      });
+      structure.instanceMatrix.needsUpdate = true;
+      grp.add(structure);
 
       const hallRoof = new THREE.Mesh(createHipRoofGeometry(), spireMat);
       hallRoof.scale.set(20, 3.6, 13);
       hallRoof.position.y = 11.2;
       grp.add(hallRoof);
 
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(6.2, 23.0, 6.2), stoneMat);
-      tower.position.set(0, 11.5, 0.8);
-      grp.add(tower);
-
       // Светящиеся циферблаты на 4 стороны башни
       const clockMat = new THREE.MeshBasicMaterial({ map: wTex.clockFaceTex });
       const clockGeo = new THREE.PlaneGeometry(3.4, 3.4);
+      const clockFaces = new THREE.InstancedMesh(clockGeo, clockMat, 4);
+      const clockTransform = new THREE.Object3D();
       [
         [0, 0, 3.16, 0],
         [0, 0, -3.16, Math.PI],
         [3.16, 0, 0, Math.PI * 0.5],
         [-3.16, 0, 0, -Math.PI * 0.5]
-      ].forEach(([ox, oy, oz, ry]) => {
-        const cf = new THREE.Mesh(clockGeo, clockMat);
-        cf.position.set(ox, 19.2 + oy, 0.8 + oz);
-        cf.rotation.y = ry;
-        grp.add(cf);
+      ].forEach(([ox, oy, oz, ry], index) => {
+        clockTransform.position.set(ox, 19.2 + oy, 0.8 + oz);
+        clockTransform.rotation.y = ry;
+        clockTransform.updateMatrix();
+        clockFaces.setMatrixAt(index, clockTransform.matrix);
       });
+      clockFaces.instanceMatrix.needsUpdate = true;
+      grp.add(clockFaces);
 
       const spire = new THREE.Mesh(new THREE.ConeGeometry(4.3, 10.5, 4), spireMat);
       spire.position.set(0, 28.2, 0.8);
@@ -2418,8 +2482,8 @@ window.PVO = window.PVO || {};
     });
 
     const bagInst = new THREE.InstancedMesh(bagGeo, bagMat, bags.length);
-    bagInst.castShadow = true;
-    bagInst.receiveShadow = true;
+    bagInst.castShadow = false;
+    bagInst.receiveShadow = false;
     const dummy = new THREE.Object3D();
     bags.forEach((b, i) => {
       dummy.position.set(b.x, b.y, b.z);
@@ -2442,27 +2506,40 @@ window.PVO = window.PVO || {};
       { x: 6.5, z: -2.15, w: 0.88, h: 0.44, d: 0.50, ry: 0.18, yOff: 0.46 },
       { x: 6.9, z: -1.35, w: 0.78, h: 0.42, d: 0.46, ry: -0.45 }
     ];
-    cratePositions.forEach((c) => {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(c.w, c.h, c.d), crateMat);
+    const crateInst = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      crateMat,
+      cratePositions.length
+    );
+    crateInst.castShadow = false;
+    crateInst.receiveShadow = false;
+    cratePositions.forEach((c, index) => {
       const y = PVO.getTerrainHeight(c.x, c.z) + c.h * 0.5 + (c.yOff || 0);
-      m.position.set(c.x, y, c.z);
-      m.rotation.y = c.ry;
-      m.castShadow = true;
-      m.receiveShadow = true;
-      scene.add(m);
+      dummy.position.set(c.x, y, c.z);
+      dummy.rotation.set(0, c.ry, 0);
+      dummy.scale.set(c.w, c.h, c.d);
+      dummy.updateMatrix();
+      crateInst.setMatrixAt(index, dummy.matrix);
     });
+    crateInst.instanceMatrix.needsUpdate = true;
+    scene.add(crateInst);
 
     const drumMat = addSnowDust(new THREE.MeshStandardMaterial({
       color: 0x35452e, roughness: 0.55, metalness: 0.45
     }), 0.58, 0.45, 1.2);
     const drumGeo = new THREE.CylinderGeometry(0.29, 0.29, 0.88, 16);
-    [[5.9, -3.1], [6.55, -3.25]].forEach(([dx, dz]) => {
-      const drum = new THREE.Mesh(drumGeo, drumMat);
-      drum.position.set(dx, PVO.getTerrainHeight(dx, dz) + 0.44, dz);
-      drum.castShadow = true;
-      drum.receiveShadow = true;
-      scene.add(drum);
+    const drumInst = new THREE.InstancedMesh(drumGeo, drumMat, 2);
+    drumInst.castShadow = false;
+    drumInst.receiveShadow = false;
+    [[5.9, -3.1], [6.55, -3.25]].forEach(([dx, dz], index) => {
+      dummy.position.set(dx, PVO.getTerrainHeight(dx, dz) + 0.44, dz);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      drumInst.setMatrixAt(index, dummy.matrix);
     });
+    drumInst.instanceMatrix.needsUpdate = true;
+    scene.add(drumInst);
   }
 
   // ------------------------------------------------------------------
@@ -2565,7 +2642,7 @@ window.PVO = window.PVO || {};
     grassMesh.count = placed;
     grassMesh.instanceMatrix.needsUpdate = true;
     if (grassMesh.instanceColor) grassMesh.instanceColor.needsUpdate = true;
-    grassMesh.receiveShadow = true;
+    grassMesh.receiveShadow = false;
     scene.add(grassMesh);
 
     const bushGeo = new THREE.DodecahedronGeometry(1.15, 1);
@@ -2578,8 +2655,8 @@ window.PVO = window.PVO || {};
 
     const bushCount = 155;
     const bushMesh = new THREE.InstancedMesh(bushGeo, bushMat, bushCount);
-    bushMesh.castShadow = true;
-    bushMesh.receiveShadow = true;
+    bushMesh.castShadow = false;
+    bushMesh.receiveShadow = false;
     let bPlaced = 0;
 
     for (let i = 0; i < bushCount * 3 && bPlaced < bushCount; i++) {
@@ -2609,7 +2686,7 @@ window.PVO = window.PVO || {};
     scene.add(bushMesh);
   }
 
-  function batch(scene, geo, mat, items, shadow = true) {
+  function batch(scene, geo, mat, items, shadow = true, receiveShadow = true) {
     if (!items.length) return;
     const mesh = new THREE.InstancedMesh(geo, mat, items.length);
     const o = new THREE.Object3D();
@@ -2623,7 +2700,7 @@ window.PVO = window.PVO || {};
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    mesh.receiveShadow = true;
+    mesh.receiveShadow = receiveShadow;
     mesh.castShadow = shadow;
     scene.add(mesh);
   }
@@ -2779,10 +2856,10 @@ window.PVO = window.PVO || {};
     const trunk = new THREE.CylinderGeometry(0.18, 0.46, 6.2, 8);
     trunk.translate(0, 3.1, 0);
     batch(scene, trunk, bark, trunks, true);
-    batch(scene, new THREE.CylinderGeometry(0.08, 0.22, 1, 6), bark, arms, true);
+    batch(scene, new THREE.CylinderGeometry(0.08, 0.22, 1, 6), bark, arms, false, false);
     for (let j = 0; j < 2; j++) {
-      batch(scene, spruce(j), needles, firs[j], !!j);
-      batch(scene, roughen(new THREE.IcosahedronGeometry(1, j ? 2 : 0), 0.18), leaves, crowns[j], !!j);
+      batch(scene, spruce(j), needles, firs[j], !!j, false);
+      batch(scene, roughen(new THREE.IcosahedronGeometry(1, j ? 2 : 0), 0.18), leaves, crowns[j], !!j, false);
     }
   }
 

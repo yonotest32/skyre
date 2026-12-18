@@ -330,6 +330,19 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
 }
 #zrk-ammo-count[hidden] { display: none; }
 
+#vehicle-speedometer {
+  position: absolute; top: 156px; right: 20px;
+  display: flex; align-items: baseline; gap: 6px;
+  min-width: 92px; padding: 6px 9px;
+  border-right: 2px solid var(--accent-olive); border-radius: 2px;
+  background: var(--bg-hud); color: var(--text-main);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .7);
+  font-variant-numeric: tabular-nums;
+}
+#vehicle-speedometer i { color: var(--accent-sand); font-size: 11px; }
+#vehicle-speed-value { font: 700 19px var(--font-mono); }
+#vehicle-speedometer span { color: var(--text-muted); font: 10px var(--font-mono); }
+
 #controls-hint {
   position: absolute; bottom: 70px; left: 18px;
   font-size: 12px; color: var(--text-muted);
@@ -347,6 +360,8 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
 .controls-caption i { margin-right: 6px; color: var(--accent-sand); }
 .controls-desktop, .controls-touch { display: grid; gap: 3px; padding-left: 17px; }
 .controls-touch { display: none; }
+html.touch-device .controls-desktop { display: none; }
+html.touch-device .controls-touch { display: grid; }
 .controls-desktop li, .controls-touch li { line-height: 1.35; }
 #controls-hint.zrk-active .controls-desktop li:not(.controls-zrk),
 #controls-hint.zrk-active .controls-touch li:not(.controls-zrk) { display: none; }
@@ -786,6 +801,13 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
 }
 .menu-btn.secondary:hover { background: var(--bg-card-hover); border-color: var(--hairline-strong); }
 .menu-btn:active { transform: translateY(1px); }
+#menu-main .menu-actions .menu-btn:disabled,
+#menu-main .menu-actions .menu-btn:disabled:hover,
+#menu-main .menu-actions .menu-btn:disabled:active {
+  color: var(--text-dim); background: rgba(31, 35, 32, .72);
+  border: 1px solid var(--hairline); box-shadow: none;
+  cursor: not-allowed; transform: none; filter: grayscale(1); opacity: .58;
+}
 
 #btn-support {
   width: 100%; max-width: none; align-self: stretch; margin-top: 10px;
@@ -1537,12 +1559,14 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   #touch-layout-status { grid-column: 1 / -1; color: #f0a29b; font-size: 10px; }
 
   #controls-hint {
-    bottom: 62px; left: 112px; max-width: min(340px, calc(100vw - 230px));
+    bottom: 62px; left: 112px; max-width: min(320px, calc(100vw - 230px));
     padding: 6px 8px; font-size: 10px;
   }
   .controls-desktop { display: none; }
   .controls-touch { display: grid; }
   #controls-toggle { bottom: 12px; left: 112px; width: 44px; height: 44px; font-size: 14px; }
+  #vehicle-speedometer { top: 82px; right: 7px; min-width: 78px; padding: 5px 7px; }
+  #vehicle-speed-value { font-size: 16px; }
   #touch-controls { display: contents; }
   #touch-joystick {
     position: absolute; left: 8px; bottom: 8px; width: 108px; height: 108px;
@@ -1550,6 +1574,7 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
     border: 1px solid rgba(230, 227, 218, .22); border-radius: 50%;
     background: rgba(20, 22, 21, .52);
   }
+
   #touch-joystick-knob {
     width: 42px; height: 42px; border: 1px solid rgba(230, 227, 218, .45);
     border-radius: 50%; background: rgba(230, 227, 218, .22);
@@ -1652,6 +1677,16 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   .touch-accelerate.is-pressed { background: linear-gradient(145deg, rgba(50, 103, 56, .96), rgba(25, 51, 30, .98)); }
   #touch-controls .touch-control[hidden] { display: none !important; }
   .touch-pause { top: 82px; right: 10px; width: 44px; height: 44px; border-radius: 6px; font-size: 15px; }
+}
+
+@media (orientation: landscape) {
+  html.touch-device #controls-hint {
+    bottom: 62px; left: 112px; max-width: min(320px, calc(100vw - 230px));
+    padding: 6px 8px; font-size: 10px;
+  }
+  html.touch-device #controls-toggle {
+    bottom: 12px; left: 112px; width: 44px; height: 44px; font-size: 14px;
+  }
 }
 
 @media (max-height: 700px) and (pointer: coarse) and (orientation: landscape) {

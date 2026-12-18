@@ -48,8 +48,12 @@ window.PVO = window.PVO || {};
   const shiftResultsScreen = document.getElementById('shift-results-screen');
   const btnPlay = document.getElementById('btn-play');
   const btnEndShift = document.getElementById('btn-end-shift');
+  const mainMenuActions = Array.from(menuMain.querySelectorAll('.menu-actions .menu-btn'))
+    .filter(button => button !== btnPlay && button !== btnEndShift);
   const controlsToggle = document.getElementById('controls-toggle');
   const controlsHint = document.getElementById('controls-hint');
+  const vehicleSpeedometer = document.getElementById('vehicle-speedometer');
+  const vehicleSpeedValue = document.getElementById('vehicle-speed-value');
   const touchLayoutEditor = document.getElementById('touch-layout-editor');
   const touchLayoutStage = document.getElementById('touch-layout-stage');
   const touchLayoutToolbar = document.querySelector('.touch-layout-toolbar');
@@ -367,6 +371,18 @@ window.PVO = window.PVO || {};
   };
   window.addEventListener('resize', syncCompactPanelLayout);
 
+  function syncMainMenuActionAvailability() {
+    const missionActive = !!(PVO.state && PVO.state.missionStarted && !PVO.state.dead);
+    mainMenuActions.forEach(button => { button.disabled = missionActive; });
+    btnPlay.disabled = false;
+    btnEndShift.disabled = false;
+    if (!PVO.state) return;
+
+    const key = missionActive ? 'continueMission' : 'startMission';
+    btnPlay.querySelector('[data-i18n]').textContent = PVO.t(key);
+    btnEndShift.hidden = !PVO.state.missionStarted || PVO.state.dead;
+  }
+
   PVO.ui = {
     overlay,
     hud,
@@ -382,6 +398,7 @@ window.PVO = window.PVO || {};
       overlay.dataset.activeScreen = screen;
       menuMain.style.display = screen === 'main' ? 'grid' : 'none';
       menuMain.hidden = screen !== 'main';
+      if (screen === 'main') syncMainMenuActionAvailability();
       overlay.classList.toggle('has-menu-showcase', screen === 'main');
       overlay.classList.toggle('has-window-screen', screen !== 'main');
       overlay.classList.toggle('has-garage-showcase', screen === 'garage');
@@ -502,6 +519,8 @@ window.PVO = window.PVO || {};
     enterGameplay() {
       if (PVO.isTouchDevice) {
         PVO.state.playing = true;
+        controlsHint.hidden = false;
+        controlsToggle.setAttribute('aria-expanded', 'true');
         overlay.style.display = 'none';
         hud.style.display = 'block';
         return;
@@ -530,11 +549,7 @@ window.PVO = window.PVO || {};
     },
 
     refreshLanguage() {
-      if (PVO.state) {
-        const key = PVO.state.missionStarted && !PVO.state.dead ? 'continueMission' : 'startMission';
-        btnPlay.querySelector('[data-i18n]').textContent = PVO.t(key);
-        btnEndShift.hidden = !PVO.state.missionStarted || PVO.state.dead;
-      }
+      syncMainMenuActionAvailability();
       if (panelInventory.style.display !== 'none' &&
           !document.getElementById('shop-consumables').hidden) PVO.shop.renderConsumables();
       if (panelQuests.style.display !== 'none') PVO.quests.render();
@@ -880,13 +895,16 @@ window.PVO = window.PVO || {};
         (ammoType.tracer ? ` · ${PVO.t('ammoTracer')}` : '');
 
       const hint = document.getElementById('reload-hint');
+      vehicleSpeedometer.hidden = !state.drivingPickup;
+      if (state.drivingPickup) {
+        const speedLabel = String(Math.round(Math.abs(state.vehicleSpeed) * 3.6));
+        if (vehicleSpeedValue.textContent !== speedLabel) {
+          vehicleSpeedValue.textContent = speedLabel;
+        }
+      }
       if (state.reloading) hint.textContent = PVO.t('reloadHint');
       else if (state.overheated) hint.textContent = PVO.t('overheatedHint');
-      else if (state.drivingPickup) {
-        hint.textContent = PVO.t('drivingHint', {
-          speed: Math.round(Math.abs(state.vehicleSpeed) * 3.6)
-        });
-      }
+      else if (state.drivingPickup) hint.textContent = PVO.t('drivingHint');
       else if (!state.onTurret) hint.textContent = PVO.t('walkingHint');
       else if (state.ammo <= 0 && state.reserveAmmo <= 0) hint.textContent = PVO.t('ammoOutOfStock');
       else if (state.ammo < 35 && state.reserveAmmo > 0) hint.textContent = PVO.t('lowAmmoHint');

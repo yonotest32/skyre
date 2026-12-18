@@ -382,6 +382,14 @@ window.PVO = window.PVO || {};
           return mesh;
         };
 
+    function castsBoxShadow(w, h, d) {
+      const width = Math.abs(w);
+      const height = Math.abs(h);
+      const depth = Math.abs(d);
+      return Math.max(width, height, depth) >= 0.3 &&
+        width * height + width * depth + height * depth >= 0.24;
+    }
+
     function addRoundedBox(parent, w, h, d, radius, mat, x, y, z, rx, ry, rz, bevelSegs) {
       const r = Math.min(radius, w * 0.42, h * 0.42, d * 0.42);
       const iw = Math.max(0.002, w - 2 * r);
@@ -409,8 +417,8 @@ window.PVO = window.PVO || {};
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(x || 0, y || 0, z || 0);
       if (rx || ry || rz) mesh.rotation.set(rx || 0, ry || 0, rz || 0);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.castShadow = castsBoxShadow(w, h, d);
+      mesh.receiveShadow = mesh.castShadow;
       parent.add(mesh);
       return mesh;
     }
@@ -419,8 +427,8 @@ window.PVO = window.PVO || {};
       const curve = new THREE.CatmullRomCurve3(pts);
       const geo = new THREE.TubeGeometry(curve, tubularSegs || 28, radius, 12, false);
       const mesh = new THREE.Mesh(geo, mat);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
+      mesh.castShadow = radius >= 0.045 && 2 * Math.PI * radius * curve.getLength() >= 0.24;
+      mesh.receiveShadow = mesh.castShadow;
       parent.add(mesh);
 
       if (capEnds) {
@@ -540,7 +548,7 @@ window.PVO = window.PVO || {};
         const sw = new THREE.Mesh(sidewallTor, sidewallMat);
         sw.position.x = xOff;
         sw.scale.set(0.58, 1.0, 1.0);
-        sw.castShadow = true;
+        sw.castShadow = false;
         g.add(sw);
       });
 

@@ -1437,7 +1437,7 @@ window.PVO = window.PVO || {};
       const mirShell = new THREE.Mesh(new THREE.SphereGeometry(0.11, 18, 14), paintMat);
       mirShell.scale.set(0.72, 0.68, 1.15);
       mirShell.position.set(-0.02, 0.045, side * 0.18);
-      mirShell.castShadow = true;
+      mirShell.castShadow = false;
       mirGroup.add(mirShell);
 
       const mirLower = new THREE.Mesh(new THREE.SphereGeometry(0.105, 16, 10, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45), blackTrimMat);
@@ -1594,8 +1594,8 @@ window.PVO = window.PVO || {};
 
     const dashUpper = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 1.48), dashSoftMat);
     dashUpper.position.set(0.84, 1.21, 0);
-    dashUpper.castShadow = true;
-    dashUpper.receiveShadow = true;
+    dashUpper.castShadow = false;
+    dashUpper.receiveShadow = false;
 
     const dashLower = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 1.46), interiorMat);
     dashLower.position.set(0.89, 1.03, 0);
@@ -1727,7 +1727,7 @@ window.PVO = window.PVO || {};
 
     const wheelRim = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.0195, 14, 36), leatherWheelMat);
     wheelRim.rotation.y = Math.PI / 2;
-    wheelRim.castShadow = true;
+    wheelRim.castShadow = false;
     steeringWheelPivot.add(wheelRim);
 
     const topMarker = new THREE.Mesh(new THREE.TorusGeometry(0.172, 0.0205, 8, 8, 0.14), satinAlloyMat);
