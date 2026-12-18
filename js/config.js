@@ -93,7 +93,7 @@ window.PVO = window.PVO || {};
       armamentNext: 'Следующее вооружение',
       armamentFree: 'Установлено бесплатно',
       armamentSelect: 'Выбрать',
-      armamentSelected: 'Выбрать',
+      armamentSelected: 'Выбрано',
       armamentBuy: 'Купить',
       armamentNeedFunds: 'Недостаточно денег',
       armamentUnavailable: 'Недоступно во время смены',
@@ -340,7 +340,7 @@ window.PVO = window.PVO || {};
       armamentNext: 'Наступне озброєння',
       armamentFree: 'Встановлено безкоштовно',
       armamentSelect: 'Обрати',
-      armamentSelected: 'Обрати',
+      armamentSelected: 'Обрано',
       armamentBuy: 'Купити',
       armamentNeedFunds: 'Недостатньо коштів',
       armamentUnavailable: 'Недоступно під час зміни',
@@ -588,7 +588,7 @@ window.PVO = window.PVO || {};
       armamentNext: 'Next weapon',
       armamentFree: 'Included',
       armamentSelect: 'Equip',
-      armamentSelected: 'Equip',
+      armamentSelected: 'Selected',
       armamentBuy: 'Purchase',
       armamentNeedFunds: 'Not enough funds',
       armamentUnavailable: 'Unavailable during a shift',
@@ -885,6 +885,7 @@ window.PVO = window.PVO || {};
   PVO.ZRK_FREE_MISSION_ROCKETS = 2;
   PVO.STRELA10_FREE_MISSION_ROCKETS = 4;
   PVO.ZRK_MAX_LOCK_RANGE = 450;
+  PVO.STRELA10_MAX_LOCK_RANGE = 550;
   PVO.ZRK_HIT_CHANCE = 0.82;
   PVO.ZRK_WEAPON_PRICE = 5000;
 

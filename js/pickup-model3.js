@@ -2203,6 +2203,7 @@ window.PVO = window.PVO || {};
     }
 
     const frontWheelPivots = [];
+    const wheelGroups = [];
     [
       { x: FRONT_AXLE_X, z: TRACK_Z, rotY: 0, front: true },
       { x: FRONT_AXLE_X, z: -TRACK_Z, rotY: Math.PI, front: true },
@@ -2214,7 +2215,19 @@ window.PVO = window.PVO || {};
       const w = createRealisticWheel();
       w.rotation.y = wc.rotY;
       pv.add(w);
+      pv.userData.suspension = {
+        localX: wc.x,
+        localZ: wc.z,
+        restY: WHEEL_Y,
+        restSteeringY: pv.rotation.y,
+        radius: WHEEL_R,
+        front: wc.front,
+        left: wc.z < 0,
+        spinGroup: w,
+        spinAxis: 'z'
+      };
       truckRoot.add(pv);
+      wheelGroups.push(pv);
       if (wc.front) frontWheelPivots.push(pv);
     });
 
@@ -2278,6 +2291,9 @@ window.PVO = window.PVO || {};
 
     const model = {
       group: truckRoot,
+      wheelGroups,
+      suspensionAxes: { pitch: 'z', roll: 'x' },
+      driveHeadingOffset: -Math.PI / 2,
       materials: {
         darkMetalMat: darkSteelMat,
         rubberMat,

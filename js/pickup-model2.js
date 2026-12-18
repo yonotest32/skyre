@@ -1186,6 +1186,7 @@ window.PVO = window.PVO || {};
       addRoundedBox(pickupGroup, 0.06, 0.07, 1.28, 0.016, rubberMat, rx, 0.62, -0.82, 0, 0, 0, 3);
     });
 
+    const wheelGroups = [];
     const wheelSpecs = [
       { x: -0.84, y: 0.41, z: -1.72, left: true },
       { x: 0.84, y: 0.41, z: -1.72, left: false },
@@ -1203,7 +1204,17 @@ window.PVO = window.PVO || {};
         left
       );
       wheel.position.set(x, y, z);
+      wheel.userData.suspension = {
+        localX: x,
+        localZ: z,
+        restY: y,
+        restSteeringY: wheel.rotation.y,
+        radius: 0.41,
+        front: z < 0,
+        left: x < 0
+      };
       pickupGroup.add(wheel);
+      wheelGroups.push(wheel);
 
       const sideSign = left ? -1 : 1;
 
@@ -1551,6 +1562,8 @@ window.PVO = window.PVO || {};
 
     const model = {
       group: pickupGroup,
+      wheelGroups,
+      suspensionAxes: { pitch: 'x', roll: 'z' },
       materials: {
         camoMat,
         darkMetalMat,

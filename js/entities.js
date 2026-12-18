@@ -416,7 +416,8 @@ window.PVO = window.PVO || {};
           weapon = PVO.createStrela10Model({ baseHeight });
           pickupModel = {
             group: weapon.group,
-            materials: weapon.materials
+            materials: weapon.materials,
+            updateTracks: weapon.updateTracks
           };
           scene.add(pickupModel.group);
         } else {

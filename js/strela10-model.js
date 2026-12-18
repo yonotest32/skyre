@@ -781,21 +781,29 @@ window.PVO = window.PVO || {};
     const trackGeometry = createTrackLinkGeometry();
     const trackLinksPerSide = 78;
     const trackDummy = new THREE.Object3D();
+    const trackMeshes = [];
     [-1, 1].forEach(side => {
       const track = new THREE.InstancedMesh(trackGeometry, materials.track, trackLinksPerSide);
-      const step = trackData.totalLength / trackLinksPerSide;
-      for (let i = 0; i < trackLinksPerSide; i++) {
-        const sample = trackData.sampleAt(i * step);
-        trackDummy.position.set(side * 1.24, sample.y, sample.z);
-        trackDummy.rotation.set(-sample.angle, 0, 0);
-        trackDummy.updateMatrix();
-        track.setMatrixAt(i, trackDummy.matrix);
-      }
-      track.instanceMatrix.needsUpdate = true;
       track.castShadow = true;
       track.receiveShadow = true;
       chassis.add(track);
+      trackMeshes.push({ mesh: track, x: side * 1.24 });
     });
+
+    function updateTracks(offset) {
+      const step = trackData.totalLength / trackLinksPerSide;
+      trackMeshes.forEach(({ mesh, x }) => {
+        for (let i = 0; i < trackLinksPerSide; i++) {
+          const sample = trackData.sampleAt((offset || 0) + i * step);
+          trackDummy.position.set(x, sample.y, sample.z);
+          trackDummy.rotation.set(-sample.angle, 0, 0);
+          trackDummy.updateMatrix();
+          mesh.setMatrixAt(i, trackDummy.matrix);
+        }
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+    }
+    updateTracks(0);
 
     const irGroup = new THREE.Group();
     irGroup.position.set(1.22, 1.38, 2.02);
@@ -1206,6 +1214,7 @@ window.PVO = window.PVO || {};
       cameraMount,
       tubes,
       fireTube,
+      updateTracks,
       getActiveMissiles: () => activeMissiles,
       updateFX,
       resetAll

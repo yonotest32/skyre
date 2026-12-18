@@ -1306,7 +1306,9 @@ window.PVO = window.PVO || {};
         localZ: z,
         restY: y,
         restSteeringY: wheel.rotation.y,
-        radius: 0.43
+        radius: 0.43,
+        front: z < 0,
+        left: x < 0
       };
       pickupGroup.add(wheel);
       wheelGroups.push(wheel);

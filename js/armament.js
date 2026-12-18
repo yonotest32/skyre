@@ -116,7 +116,7 @@ window.PVO = window.PVO || {};
       let actionIcon = 'fa-cart-shopping';
       let disabled = false;
       if (selected) {
-        actionKey = 'armamentSelect';
+        actionKey = 'armamentSelected';
         actionIcon = 'fa-crosshairs';
         disabled = true;
       } else if (missionActive) {

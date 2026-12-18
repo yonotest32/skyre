@@ -1182,7 +1182,9 @@
   }
 
   PVO.canDrivePickup = function () {
-    return PVO.activeVehicleId === 'standard';
+    return PVO.activeVehicleId === 'standard' ||
+      PVO.activeVehicleId === 'armored' ||
+      PVO.activeVehicleId === 'landtrek';
   };
   PVO.togglePickupDrive = function () {
     if (!PVO.canDrivePickup() || !state.playing || state.dead) return false;
@@ -1202,7 +1204,8 @@
     if (camera.parent) camera.parent.remove(camera);
     scene.add(camera);
     state.onTurret = false;
-    state.yaw = PVO.pickupGroup.rotation.y;
+    state.yaw = PVO.pickupGroup.rotation.y +
+      (PVO.activePickupModel.driveHeadingOffset || 0);
     state.targetYaw = state.yaw;
     state.pitch = 0.14;
     state.targetPitch = state.pitch;
@@ -1543,7 +1546,7 @@
   const driveCameraLookAt = new THREE.Vector3();
   const driveCameraLookAtDesired = new THREE.Vector3();
   const driveWheelLocal = new THREE.Vector3();
-  const driveWheelGrounds = new Float64Array(4);
+  const driveWheelGrounds = [];
   const zrkProjectedPosition = new THREE.Vector3();
   const zrkCameraWorldPosition = new THREE.Vector3();
   const zrkLeadOffset = new THREE.Vector3();
@@ -1600,13 +1603,15 @@
         const suspension = wheel.userData.suspension;
         wheel.rotation.order = 'YXZ';
         const targetSteering = suspension.restSteeringY +
-          (suspension.localZ < 0 ? steeringInput * 0.48 : 0);
+            (suspension.front ? steeringInput * 0.48 : 0);
         wheel.rotation.y += (targetSteering - wheel.rotation.y) * wheelSteeringAlpha;
       });
     }
 
     driveStartPosition.copy(pickup.position);
-    driveForward.set(-Math.sin(pickup.rotation.y), 0, -Math.cos(pickup.rotation.y));
+    const driveHeading = pickup.rotation.y +
+      (PVO.activePickupModel.driveHeadingOffset || 0);
+    driveForward.set(-Math.sin(driveHeading), 0, -Math.cos(driveHeading));
     driveNextPosition.copy(driveStartPosition)
       .addScaledVector(driveForward, state.vehicleSpeed * dt);
     if (Math.abs(driveNextPosition.x) > 720 || Math.abs(driveNextPosition.z) > 720) {
@@ -1632,7 +1637,12 @@
     }
     if (pickupModel && Array.isArray(pickupModel.wheelGroups)) {
       for (let i = 0; i < pickupModel.wheelGroups.length; i++) {
-        pickupModel.wheelGroups[i].rotation.x += state.vehicleSpeed * dt / 0.43;
+        const wheel = pickupModel.wheelGroups[i];
+        const suspension = wheel.userData.suspension;
+        const spinGroup = suspension.spinGroup || wheel;
+        const spinAxis = suspension.spinAxis || 'x';
+        spinGroup.rotation[spinAxis] += state.vehicleSpeed * dt /
+          (suspension.radius || 0.43);
       }
     }
   }
@@ -1640,7 +1650,8 @@
   function updatePickupSuspension(dt) {
     const pickup = PVO.pickupGroup;
     const wheelGroups = PVO.activePickupModel && PVO.activePickupModel.wheelGroups;
-    if (!Array.isArray(wheelGroups) || wheelGroups.length !== driveWheelGrounds.length) return;
+    if (!Array.isArray(wheelGroups) || wheelGroups.length < 4) return;
+    driveWheelGrounds.length = wheelGroups.length;
 
     pickup.rotation.order = 'YXZ';
     const yawCos = Math.cos(pickup.rotation.y);
@@ -1662,14 +1673,14 @@
       const groundY = PVO.getTerrainSurfaceHeight(worldX, worldZ);
       driveWheelGrounds[i] = groundY;
       groundTotal += groundY;
-      if (suspension.localZ < 0) {
+      if (suspension.front) {
         frontTotal += groundY;
         frontCount++;
       } else {
         rearTotal += groundY;
         rearCount++;
       }
-      if (suspension.localX < 0) {
+      if (suspension.left) {
         leftTotal += groundY;
         leftCount++;
       } else {
@@ -1687,8 +1698,14 @@
     const targetRoll = THREE.MathUtils.clamp(Math.atan2(rightGround - leftGround, 1.72), -0.32, 0.32);
     const suspensionAlpha = 1 - Math.exp(-9 * dt);
     const bodyAlpha = 1 - Math.exp(-7 * dt);
-    pickup.rotation.x += (targetPitch - pickup.rotation.x) * bodyAlpha;
-    pickup.rotation.z += (targetRoll - pickup.rotation.z) * bodyAlpha;
+    const suspensionAxes = PVO.activePickupModel.suspensionAxes || {
+      pitch: 'x',
+      roll: 'z'
+    };
+    pickup.rotation[suspensionAxes.pitch] +=
+      (targetPitch - pickup.rotation[suspensionAxes.pitch]) * bodyAlpha;
+    pickup.rotation[suspensionAxes.roll] +=
+      (targetRoll - pickup.rotation[suspensionAxes.roll]) * bodyAlpha;
 
     const verticalScale = Math.max(0.9,
       Math.cos(pickup.rotation.x) * Math.cos(pickup.rotation.z));
@@ -1742,7 +1759,9 @@
       Math.cos(state.yaw) * cameraDistance
     );
     driveCameraDesired.copy(pickup).add(driveCameraOffset);
-    driveForward.set(-Math.sin(PVO.pickupGroup.rotation.y), 0, -Math.cos(PVO.pickupGroup.rotation.y));
+    const driveHeading = PVO.pickupGroup.rotation.y +
+      (PVO.activePickupModel.driveHeadingOffset || 0);
+    driveForward.set(-Math.sin(driveHeading), 0, -Math.cos(driveHeading));
     driveCameraLookAtDesired.set(
       pickup.x + driveForward.x * state.vehicleSpeed * 0.18,
       pickup.y + 1.35,
@@ -1810,6 +1829,9 @@
     let bestDistanceSq = Infinity;
     let bestOutOfRangeTarget = null;
     let bestOutOfRangeDistanceSq = Infinity;
+    const maxLockRange = PVO.activeVehicleId === 'strela10'
+      ? PVO.STRELA10_MAX_LOCK_RANGE
+      : PVO.ZRK_MAX_LOCK_RANGE;
     for (const drone of drones) {
       if (!drone.alive || drone.dying) continue;
       zrkProjectedPosition.copy(drone.pos).project(camera);
@@ -1818,7 +1840,7 @@
           Math.abs(zrkProjectedPosition.y) > lockHalfHeight) continue;
       const distanceSq = zrkProjectedPosition.x * zrkProjectedPosition.x +
         zrkProjectedPosition.y * zrkProjectedPosition.y;
-      if (zrkCameraWorldPosition.distanceTo(drone.pos) > PVO.ZRK_MAX_LOCK_RANGE) {
+      if (zrkCameraWorldPosition.distanceTo(drone.pos) > maxLockRange) {
         if (distanceSq < bestOutOfRangeDistanceSq) {
           bestOutOfRangeDistanceSq = distanceSq;
           bestOutOfRangeTarget = drone;
@@ -1890,7 +1912,10 @@
         zrkMission.reloadRequired || zrkMission.reloadRemaining > 0 ||
         !target || !target.alive || target.dying || !launcher) return false;
     camera.getWorldPosition(zrkCameraWorldPosition);
-    if (zrkCameraWorldPosition.distanceTo(target.pos) > PVO.ZRK_MAX_LOCK_RANGE) return false;
+    const maxLockRange = PVO.activeVehicleId === 'strela10'
+      ? PVO.STRELA10_MAX_LOCK_RANGE
+      : PVO.ZRK_MAX_LOCK_RANGE;
+    if (zrkCameraWorldPosition.distanceTo(target.pos) > maxLockRange) return false;
 
     const tubeIndex = launcher.tubes.findIndex(tube => tube.loaded);
     if (tubeIndex < 0) {

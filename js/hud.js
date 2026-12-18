@@ -553,6 +553,7 @@ window.PVO = window.PVO || {};
       const zrkAmmoCount = document.getElementById('zrk-ammo-count');
       weaponPanel.hidden = zrkSelected;
       zrkReticle.hidden = !zrkActive;
+      zrkReticle.classList.toggle('strela-reticle', PVO.activeVehicleId === 'strela10');
       zrkAmmoCount.hidden = !zrkActive;
       document.getElementById('controls-hint').classList.toggle('zrk-active', zrkSelected);
       document.querySelectorAll('.controls-zrk').forEach(element => { element.hidden = !zrkSelected; });
