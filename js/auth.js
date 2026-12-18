@@ -48,6 +48,9 @@ window.PVO = window.PVO || {};
   let profileUid = null;
   let profileSyncRevision = 0;
   let vipUnsubscribe = null;
+  let vipPollTimer = null;
+  let vipStatusRef = null;
+  let vipStatusHandler = null;
   let vipInitialStatusResolve = null;
   let vipStatusReady = false;
   let isVip = false;
@@ -134,12 +137,20 @@ window.PVO = window.PVO || {};
   }
 
   function closePaymentWindow() {
-    if (payWindow && !payWindow.closed) payWindow.close();
+    const windowToClose = payWindow;
     payWindow = null;
+    if (!windowToClose) return;
+    try {
+      windowToClose.close();
+    } catch (error) {
+      console.warn('Could not close the Monobank payment window:', error);
+    }
   }
 
   function closePaymentOverlay() {
     awaitingVipPayment = false;
+    window.clearTimeout(vipPollTimer);
+    vipPollTimer = null;
     paymentOverlay.hidden = true;
   }
 
@@ -150,6 +161,10 @@ window.PVO = window.PVO || {};
   }
 
   function stopVipListener() {
+    window.clearTimeout(vipPollTimer);
+    vipPollTimer = null;
+    vipStatusRef = null;
+    vipStatusHandler = null;
     if (vipInitialStatusResolve) {
       const resolveInitialStatus = vipInitialStatusResolve;
       vipInitialStatusResolve = null;
@@ -159,6 +174,24 @@ window.PVO = window.PVO || {};
       vipUnsubscribe();
       vipUnsubscribe = null;
     }
+  }
+
+  function scheduleVipStatusPoll() {
+    if (!awaitingVipPayment || !vipStatusRef || !vipStatusHandler) return;
+    window.clearTimeout(vipPollTimer);
+    vipPollTimer = window.setTimeout(() => {
+      vipPollTimer = null;
+      const statusRef = vipStatusRef;
+      const statusHandler = vipStatusHandler;
+      if (!awaitingVipPayment || !statusRef || !statusHandler) return;
+      statusRef.once('value').then(snapshot => {
+        statusHandler(snapshot);
+        if (awaitingVipPayment) scheduleVipStatusPoll();
+      }, error => {
+        console.error('Could not refresh the Sky Keeper VIP status:', error);
+        if (awaitingVipPayment) scheduleVipStatusPoll();
+      });
+    }, 5000);
   }
 
   function listenForVip(user) {
@@ -217,6 +250,8 @@ window.PVO = window.PVO || {};
         showVipNotice(translate('vipActivated'));
       }
     };
+    vipStatusRef = vipRef;
+    vipStatusHandler = onValue;
     const onError = error => {
       console.error('Could not listen for the Sky Keeper VIP status:', error);
       settleInitialStatus(false);
@@ -263,6 +298,7 @@ window.PVO = window.PVO || {};
     }
     awaitingVipPayment = true;
     paymentOverlay.hidden = false;
+    scheduleVipStatusPoll();
   }
   PVO.purchaseVip = purchaseVip;
 
@@ -659,6 +695,7 @@ window.PVO = window.PVO || {};
         ? mergeProfiles(serverProfile, profileForSync, hasLocalChanges, baselineProfile)
         : profileForSync;
       PVO.profile = profileToUse;
+      if (PVO.quests && PVO.quests.activateProfile) PVO.quests.activateProfile();
       localSaveProfile();
       profileDoc = targetDoc;
 
@@ -996,7 +1033,7 @@ window.PVO = window.PVO || {};
           PVO.state.zoomed = false;
           PVO.clearTouchMovement();
         }
-        if (PVO.sound) PVO.sound.stopAll();
+        if (PVO.sound && typeof PVO.sound.stopAll === 'function') PVO.sound.stopAll();
         if (PVO.endMission && PVO.state && PVO.state.missionStarted) PVO.endMission();
       } catch (error) {
         console.error('Could not stop gameplay before sign-out:', error);

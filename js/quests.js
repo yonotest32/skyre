@@ -117,6 +117,13 @@ window.PVO = window.PVO || {};
     PVO.saveProfile('background');
   }
 
+  function activateProfile() {
+    const previousState = JSON.stringify(PVO.profile.questState);
+    createState();
+    ensurePeriods(Date.now());
+    if (previousState !== JSON.stringify(PVO.profile.questState)) save();
+  }
+
   function currentProgress(quest) {
     const task = taskById.get(quest.id);
     const value = PVO.profile.questState.metrics[task.type] - quest.startValue;
@@ -214,9 +221,7 @@ window.PVO = window.PVO || {};
     render();
   }
 
-  createState();
-  ensurePeriods(Date.now());
-  save();
+  activateProfile();
   tabs.forEach(tab => tab.addEventListener('click', () => selectPeriod(tab.dataset.period)));
   window.setInterval(() => {
     const now = Date.now();
@@ -232,6 +237,7 @@ window.PVO = window.PVO || {};
   }, 1000);
 
   PVO.quests = {
+    activateProfile,
     render,
     addProgress(type, amount, syncServer = true) {
       const metrics = PVO.profile.questState.metrics;

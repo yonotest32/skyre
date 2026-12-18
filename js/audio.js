@@ -116,6 +116,21 @@ window.PVO = window.PVO || {};
       this.zrkLockAudio.volume = volume;
     }
 
+    stopAll() {
+      this.stopZRKLock();
+      [this.reloadAudio, this.zrkAudio, this.zrkLockAudio].forEach(audio => {
+        audio.pause();
+        audio.currentTime = 0;
+      });
+      if (this.ctx) {
+        const now = this.ctx.currentTime;
+        this.droneChannels.forEach(channel => {
+          channel.gain.gain.setTargetAtTime(0.0001, now, 0.02);
+        });
+        if (this.master) this.master.gain.setTargetAtTime(0.0001, now, 0.02);
+      }
+    }
+
     playShot(barrelIdx) {
       if (!this.enabled) return;
       const now = this.ctx.currentTime;
