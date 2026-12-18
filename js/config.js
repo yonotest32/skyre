@@ -69,6 +69,9 @@ window.PVO = window.PVO || {};
   }
 
   PVO.profile = loadProfile();
+  PVO.createDefaultProfile = function () {
+    return JSON.parse(JSON.stringify(defaultProfile));
+  };
 
   const translations = {
     ru: {
@@ -104,6 +107,7 @@ window.PVO = window.PVO || {};
       weaponZrkDescription: 'Компактная игровая ракетная установка без радара. Две ракеты запускаются по одной; цель нужно захватить в квадратном прицеле.',
       weaponStrelaBuiltInName: 'Встроенный ЗРК Стрела-10',
       weaponStrelaBuiltInDescription: 'Пусковая установка встроена в машину: четыре готовые ракеты 9М37М, захват цели в квадратном прицеле и перезарядка за 10 секунд при наличии запаса. Отдельное вооружение установить нельзя.',
+      weaponStrelaBuiltInPrice: 'Входит в комплект Стрелы-10',
       zrkLockPercent: 'ЗАХВАТ {progress}%',
       zrkAimAtTarget: 'НАВЕДИТЕ НА ЦЕЛЬ',
       zrkOutOfRange: 'ЦЕЛЬ СЛИШКОМ ДАЛЕКО!',
@@ -237,6 +241,7 @@ window.PVO = window.PVO || {};
       authErrorPopupClosed: 'Вход отменён.',
       authErrorRate: 'Слишком много попыток. Попробуйте позже.',
       authErrorGeneric: 'Не удалось выполнить вход. Попробуйте ещё раз.',
+      authSignOutError: 'Не удалось выйти из аккаунта. Попробуйте ещё раз.',
       profileDisplayName: 'Имя в игре',
       profileSaveName: 'Сохранить имя',
       profileNameSaved: 'Имя сохранено.',
@@ -351,6 +356,7 @@ window.PVO = window.PVO || {};
       weaponZrkDescription: 'Компактна ігрова ракетна установка без радара. Дві ракети запускаються по одній; ціль потрібно захопити у квадратному прицілі.',
       weaponStrelaBuiltInName: 'Вбудований ЗРК Стріла-10',
       weaponStrelaBuiltInDescription: 'Пускова установка вбудована в машину: чотири готові ракети 9М37М, захоплення цілі у квадратному прицілі та перезаряджання за 10 секунд за наявності запасу. Окреме озброєння встановити не можна.',
+      weaponStrelaBuiltInPrice: 'У комплекті зі Стрілою-10',
       zrkLockPercent: 'ЗАХОПЛЕННЯ {progress}%',
       zrkAimAtTarget: 'НАВЕДІТЬ НА ЦІЛЬ',
       zrkOutOfRange: 'ЦІЛЬ ЗАНАДТО ДАЛЕКО!',
@@ -485,6 +491,7 @@ window.PVO = window.PVO || {};
       authErrorPopupClosed: 'Вхід скасовано.',
       authErrorRate: 'Забагато спроб. Спробуйте пізніше.',
       authErrorGeneric: 'Не вдалося увійти. Спробуйте ще раз.',
+      authSignOutError: 'Не вдалося вийти з акаунта. Спробуйте ще раз.',
       profileDisplayName: 'Ім’я у грі',
       profileSaveName: 'Зберегти ім’я',
       profileNameSaved: 'Ім’я збережено.',
@@ -599,6 +606,7 @@ window.PVO = window.PVO || {};
       weaponZrkDescription: 'Compact arcade launcher without radar. Two rockets fire one at a time after a target locks inside the square sight.',
       weaponStrelaBuiltInName: 'Built-in Strela-10 SAM',
       weaponStrelaBuiltInDescription: 'The launcher is built into the vehicle: four ready 9M37M missiles, square-sight target lock, and a 10-second reload when reserve missiles are available. Separate weapons cannot be installed.',
+      weaponStrelaBuiltInPrice: 'Included with Strela-10',
       zrkLockPercent: 'LOCK {progress}%',
       zrkAimAtTarget: 'AIM AT TARGET',
       zrkOutOfRange: 'TARGET TOO FAR!',
@@ -732,6 +740,7 @@ window.PVO = window.PVO || {};
       authErrorPopupClosed: 'Sign-in was cancelled.',
       authErrorRate: 'Too many attempts. Try again later.',
       authErrorGeneric: 'Could not sign in. Please try again.',
+      authSignOutError: 'Could not sign out. Please try again.',
       profileDisplayName: 'In-game name',
       profileSaveName: 'Save name',
       profileNameSaved: 'Name saved.',
@@ -856,11 +865,9 @@ window.PVO = window.PVO || {};
 
   PVO.saveProfileLocally = function () {
     try {
+      if (!activeProfileStorageKey) return;
       const serializedProfile = JSON.stringify(PVO.profile);
       localStorage.setItem(activeProfileStorageKey, serializedProfile);
-      if (activeProfileStorageKey !== SAVE_KEY) {
-        localStorage.setItem(SAVE_KEY, serializedProfile);
-      }
     } catch (error) {
       console.error('Could not save Sky Keeper profile locally:', error);
     }
@@ -875,10 +882,13 @@ window.PVO = window.PVO || {};
     if (scopedRaw) {
       PVO.profile = loadProfile(scopedKey);
     } else {
-      localStorage.setItem(scopedKey, JSON.stringify(PVO.profile));
+      PVO.profile = PVO.createDefaultProfile();
     }
     activeProfileStorageKey = scopedKey;
     PVO.saveProfileLocally();
+  };
+  PVO.deactivateProfileForUid = function () {
+    activeProfileStorageKey = null;
   };
 
   PVO.KILL_REWARDS = { standard: 250, attack: 300 };

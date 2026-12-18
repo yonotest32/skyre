@@ -86,13 +86,13 @@ window.PVO = window.PVO || {};
       if (integratedVehicle) {
         elements.name.textContent = PVO.t('weaponStrelaBuiltInName');
         elements.description.textContent = PVO.t('weaponStrelaBuiltInDescription');
-        elements.price.textContent = PVO.t('armamentFree');
+        elements.price.textContent = PVO.t('weaponStrelaBuiltInPrice');
         elements.counter.textContent = '';
         const icon = document.createElement('i');
-        icon.className = 'fa-solid fa-shield-halved';
+        icon.className = 'fa-solid fa-crosshairs';
         icon.setAttribute('aria-hidden', 'true');
         const label = document.createElement('span');
-        label.textContent = PVO.t('armamentBuiltIn');
+        label.textContent = PVO.t('armamentSelected');
         elements.action.replaceChildren(icon, label);
         elements.action.disabled = true;
         if (PVO.setMenuShowcaseVehicle) {

@@ -46,7 +46,9 @@ window.PVO = window.PVO || {};
   let profileSaveRevision = 0;
   let profileWritePromise = null;
   let profileUid = null;
+  let profileSyncRevision = 0;
   let vipUnsubscribe = null;
+  let vipInitialStatusResolve = null;
   let vipStatusReady = false;
   let isVip = false;
   let awaitingVipPayment = false;
@@ -148,6 +150,11 @@ window.PVO = window.PVO || {};
   }
 
   function stopVipListener() {
+    if (vipInitialStatusResolve) {
+      const resolveInitialStatus = vipInitialStatusResolve;
+      vipInitialStatusResolve = null;
+      resolveInitialStatus(false);
+    }
     if (vipUnsubscribe) {
       vipUnsubscribe();
       vipUnsubscribe = null;
@@ -156,17 +163,32 @@ window.PVO = window.PVO || {};
 
   function listenForVip(user) {
     stopVipListener();
+    let resolveInitialStatus;
+    const initialStatus = new Promise(resolve => {
+      resolveInitialStatus = resolve;
+    });
+    vipInitialStatusResolve = resolveInitialStatus;
+    const settleInitialStatus = value => {
+      if (!vipInitialStatusResolve) return;
+      const resolve = vipInitialStatusResolve;
+      vipInitialStatusResolve = null;
+      resolve(value);
+    };
     vipStatusReady = false;
     isVip = false;
     garageVipStatus.hidden = true;
     garageVipError.hidden = true;
     updateVipUI();
 
-    if (!user) return;
+    if (!user) {
+      settleInitialStatus(false);
+      return initialStatus;
+    }
     if (!database) {
       garageVipError.textContent = translate('vipStatusError');
       garageVipError.hidden = false;
-      return;
+      settleInitialStatus(false);
+      return initialStatus;
     }
 
     const vipRef = database.ref(`users/${user.uid}/isVip`);
@@ -175,6 +197,7 @@ window.PVO = window.PVO || {};
       const hadVipSnapshot = vipStatusReady;
       vipStatusReady = true;
       isVip = snapshot.val() === true;
+      settleInitialStatus(isVip);
       garageVipError.hidden = true;
       if (isVip && !Array.isArray(PVO.profile.ownedVehicles)) {
         PVO.profile.ownedVehicles = ['standard'];
@@ -196,6 +219,7 @@ window.PVO = window.PVO || {};
     };
     const onError = error => {
       console.error('Could not listen for the Sky Keeper VIP status:', error);
+      settleInitialStatus(false);
       const paymentWasPending = awaitingVipPayment;
       vipStatusReady = false;
       garageVipError.textContent = translate('vipStatusError');
@@ -211,6 +235,7 @@ window.PVO = window.PVO || {};
 
     vipRef.on('value', onValue, onError);
     vipUnsubscribe = () => vipRef.off('value', onValue);
+    return initialStatus;
   }
 
   function purchaseVip() {
@@ -605,6 +630,7 @@ window.PVO = window.PVO || {};
 
   async function syncServerProfile(uid) {
     if (!firebase.firestore) return;
+    const requestRevision = ++profileSyncRevision;
     clearProfileSaveTimers();
     profileDoc = null;
     profileDirty = false;
@@ -614,6 +640,8 @@ window.PVO = window.PVO || {};
     const targetDoc = firebase.firestore().collection('profiles').doc(uid);
     try {
       const snapshot = await targetDoc.get();
+      if (requestRevision !== profileSyncRevision ||
+          !auth || !auth.currentUser || auth.currentUser.uid !== uid) return;
       const serverProfile = snapshot.exists && snapshot.data()
         ? snapshot.data().profile
         : null;
@@ -621,9 +649,15 @@ window.PVO = window.PVO || {};
       const syncRevision = profileSaveRevision;
       const hasLocalChanges = hasPendingProfileChanges();
       const baselineProfile = hasLocalChanges ? readSyncedProfile(uid) : null;
+      const profileForSync = hasLocalChanges
+        ? localProfile
+        : PVO.createDefaultProfile();
+      if (isVip && !profileForSync.ownedVehicles.includes('strela10')) {
+        profileForSync.ownedVehicles.push('strela10');
+      }
       const profileToUse = snapshot.exists
-        ? mergeProfiles(serverProfile, localProfile, hasLocalChanges, baselineProfile)
-        : localProfile;
+        ? mergeProfiles(serverProfile, profileForSync, hasLocalChanges, baselineProfile)
+        : profileForSync;
       PVO.profile = profileToUse;
       localSaveProfile();
       profileDoc = targetDoc;
@@ -639,6 +673,8 @@ window.PVO = window.PVO || {};
           profile: profileToUse,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp()
         }, { merge: true });
+        if (requestRevision !== profileSyncRevision ||
+            !auth || !auth.currentUser || auth.currentUser.uid !== uid) return;
         if (profileDoc === targetDoc && profileSaveRevision === revision) {
           profileDirty = false;
           urgentSavePending = false;
@@ -655,6 +691,7 @@ window.PVO = window.PVO || {};
       }
       if (PVO.updateMoneyUI) PVO.updateMoneyUI();
     } catch (error) {
+      if (requestRevision !== profileSyncRevision) return;
       if (!profileDoc) profileDoc = targetDoc;
       console.error('Could not synchronize Sky Keeper profile:', error);
       if (hasPendingProfileChanges() || profileDirty) {
@@ -662,9 +699,11 @@ window.PVO = window.PVO || {};
         persistPendingProfileMarker();
       }
     } finally {
-      profileSyncInProgress = false;
-      if (profileDoc === targetDoc && profileDirty) {
-        scheduleProfileSave(urgentSavePending ? 'urgent' : 'background');
+      if (requestRevision === profileSyncRevision) {
+        profileSyncInProgress = false;
+        if (profileDoc === targetDoc && profileDirty) {
+          scheduleProfileSave(urgentSavePending ? 'urgent' : 'background');
+        }
       }
     }
   }
@@ -683,12 +722,50 @@ window.PVO = window.PVO || {};
       profileUnsubscribe = null;
     }
     if (user) {
-      listenForVip(user);
-      hideAuthScreen();
-      renderProfile();
+      setAuthControlsDisabled(true);
+      profileSyncRevision += 1;
+      profileSyncInProgress = false;
+      clearProfileSaveTimers();
+      profileDoc = null;
+      profilePendingKey = null;
+      profileDirty = false;
+      urgentSavePending = false;
+      profileUid = null;
       if (PVO.activateProfileForUid) PVO.activateProfileForUid(user.uid);
+      const initialVipStatus = listenForVip(user);
+      await initialVipStatus;
+      if (!auth.currentUser || auth.currentUser.uid !== user.uid) return;
       await syncServerProfile(user.uid);
+      if (!auth.currentUser || auth.currentUser.uid !== user.uid) return;
+      if (vipStatusReady) {
+        const ownedVehicles = Array.isArray(PVO.profile.ownedVehicles)
+          ? PVO.profile.ownedVehicles
+          : [];
+        const hadStrela = ownedVehicles.includes('strela10');
+        const hadStrelaSelected = PVO.profile.selectedVehicle === 'strela10';
+        let profileChanged = false;
+        if (isVip && !hadStrela) {
+          ownedVehicles.push('strela10');
+          profileChanged = true;
+        }
+        if (!isVip && hadStrela) {
+          PVO.profile.ownedVehicles = ownedVehicles.filter(vehicleId => vehicleId !== 'strela10');
+          profileChanged = true;
+        }
+        if (!isVip && hadStrelaSelected) {
+          PVO.profile.selectedVehicle = 'standard';
+          profileChanged = true;
+        }
+        if (profileChanged) PVO.saveProfile('urgent');
+      }
+      if (PVO.applySelectedVehicle) PVO.applySelectedVehicle(true);
+      if (PVO.shop && PVO.shop.openGarage) PVO.shop.openGarage();
+      renderProfile();
+      setAuthControlsDisabled(false);
+      hideAuthScreen();
     } else {
+      profileSyncRevision += 1;
+      profileSyncInProgress = false;
       stopVipListener();
       vipStatusReady = false;
       isVip = false;
@@ -703,6 +780,7 @@ window.PVO = window.PVO || {};
       profileDirty = false;
       urgentSavePending = false;
       profileUid = null;
+      if (PVO.deactivateProfileForUid) PVO.deactivateProfileForUid();
       revealAuthScreen();
     }
   }
@@ -911,30 +989,44 @@ window.PVO = window.PVO || {};
     if (!auth) return;
     profileSignOut.disabled = true;
     try {
-      if (PVO.state) {
-        PVO.state.playing = false;
-        PVO.state.firing = false;
-        PVO.state.zoomed = false;
-        PVO.clearTouchMovement();
+      try {
+        if (PVO.state) {
+          PVO.state.playing = false;
+          PVO.state.firing = false;
+          PVO.state.zoomed = false;
+          PVO.clearTouchMovement();
+        }
+        if (PVO.sound) PVO.sound.stopAll();
+        if (PVO.endMission && PVO.state && PVO.state.missionStarted) PVO.endMission();
+      } catch (error) {
+        console.error('Could not stop gameplay before sign-out:', error);
       }
-      if (PVO.sound) PVO.sound.stopAll();
-      if (PVO.endMission && PVO.state && PVO.state.missionStarted) PVO.endMission();
       if (PVO.flushProfileSave) {
-        PVO.flushProfileSave().catch(error => {
-          console.error('Could not finish saving the profile before sign-out:', error);
-        });
+        try {
+          PVO.flushProfileSave().catch(error => {
+            console.error('Could not finish saving the profile before sign-out:', error);
+          });
+        } catch (error) {
+          console.error('Could not start saving the profile before sign-out:', error);
+        }
       }
       if (isNativeApp()) {
         const FirebaseAuthentication = getNativeFirebaseAuthentication();
         if (FirebaseAuthentication) {
-          await FirebaseAuthentication.signOut();
+          try {
+            FirebaseAuthentication.signOut().catch(error => {
+              console.error('Native Firebase sign-out failed:', error);
+            });
+          } catch (error) {
+            console.error('Native Firebase sign-out failed:', error);
+          }
         }
       }
       await auth.signOut();
       showProfileFeedback('', false);
     } catch (error) {
       console.error('Firebase sign-out failed:', error);
-      showProfileFeedback(translate(authErrorKey(error)), true);
+      showProfileFeedback(translate('authSignOutError'), true);
     } finally {
       profileSignOut.disabled = false;
     }

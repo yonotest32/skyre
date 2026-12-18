@@ -1084,30 +1084,6 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   color: #f0c2be; font-size: 12px; line-height: 1.5; text-align: left;
 }
 
-.inv-grid {
-  display: grid; grid-template-columns: 1fr; gap: 8px;
-  margin-bottom: 18px; max-height: 310px; overflow-y: auto;
-}
-.inv-item {
-  display: flex; justify-content: space-between; align-items: center;
-  background: var(--bg-card);
-  padding: 12px 14px; border-radius: 3px;
-}
-.inv-item.owned { border-left: 3px solid var(--accent-olive); }
-.inv-info { display: flex; align-items: center; gap: 12px; }
-.inv-icon { flex: 0 0 30px; color: var(--text-muted); font-size: 20px; text-align: center; }
-.inv-info b { color: var(--text-main); font-size: 14px; display: block; margin-bottom: 3px; }
-.inv-info span { color: var(--text-muted); font-size: 12px; }
-.inv-btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  padding: 8px 14px; font-family: inherit; font-size: 12px; font-weight: 700;
-  border-radius: 3px; cursor: pointer; border: none; min-width: 112px;
-}
-.inv-btn.buy { background: var(--accent-sand); color: #17140d; }
-.inv-btn.buy:hover { background: var(--accent-sand-hover); }
-.inv-btn.buy:disabled { background: #333734; color: var(--text-dim); cursor: not-allowed; }
-.inv-btn.equipped { background: var(--accent-olive); color: #f2f1ec; cursor: default; }
-
 .shop-tabs {
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
   margin: -2px 0 12px;
@@ -1163,39 +1139,39 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
 .vehicle-action:disabled { color: var(--text-dim); background: rgba(255, 255, 255, .06); cursor: default; }
 
 .consumable-grid, .ammo-selection-list {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
   max-height: min(52vh, 470px); overflow-y: auto; padding: 2px 4px 2px 0;
 }
 #shop-consumables .consumable-grid { max-height: min(62vh, 560px); }
 .consumable-item, .ammo-choice {
-  min-width: 0; display: grid; grid-template-columns: 25px minmax(0, 1fr) 58px 88px;
-  align-items: center; gap: 8px; padding: 9px 10px;
+  min-width: 0; display: grid; grid-template-columns: 28px minmax(0, 1fr) 64px 96px;
+  align-items: center; gap: 10px; padding: 12px;
   border-radius: 3px; background: var(--bg-card);
 }
 .ammo-choice { grid-template-columns: 25px minmax(0, 1fr) auto; }
-.consumable-icon { font-size: 19px; text-align: center; }
+.consumable-icon { font-size: 22px; text-align: center; }
 .ammo-logo {
   display: inline-block; width: 20px; height: 24px; flex: 0 0 auto;
   fill: currentColor;
 }
 .consumable-info, .ammo-choice-info { min-width: 0; display: grid; gap: 3px; }
 .consumable-info b, .ammo-choice-info b {
-  color: var(--text-main); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere;
+  color: var(--text-main); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere;
 }
-.consumable-info span, .ammo-choice-info span { color: var(--text-muted); font-size: 11px; }
-.consumable-info small { color: var(--accent-sand); font-family: var(--font-mono); font-size: 10px; }
+.consumable-info span, .ammo-choice-info span { color: var(--text-muted); font-size: 12px; }
+.consumable-info small { color: var(--accent-sand); font-family: var(--font-mono); font-size: 11px; }
 .consumable-quantity {
-  box-sizing: border-box; width: 58px; min-height: 32px; padding: 5px;
+  box-sizing: border-box; width: 64px; min-height: 38px; padding: 7px;
   border: 1px solid var(--hairline-strong); border-radius: 3px;
-  color: var(--text-main); background: var(--bg-input); font-family: var(--font-mono); font-size: 12px;
+  color: var(--text-main); background: var(--bg-input); font-family: var(--font-mono); font-size: 13px;
 }
 .consumable-quantity:focus { outline: none; border-color: var(--text-muted); }
-.consumable-controls { display: grid; justify-items: end; gap: 3px; }
-.consumable-total { color: var(--accent-sand); font-family: var(--font-mono); font-size: 10px; white-space: nowrap; }
+.consumable-controls { display: grid; justify-items: end; gap: 5px; }
+.consumable-total { color: var(--accent-sand); font-family: var(--font-mono); font-size: 11px; white-space: nowrap; }
 .consumable-buy, .ammo-choice-button {
-  min-height: 32px; padding: 6px 9px; border: none;
+  min-height: 38px; padding: 8px 11px; border: none;
   border-radius: 3px; color: #141615; background: var(--text-main);
-  font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;
+  font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
 }
 .consumable-buy:hover:not(:disabled), .ammo-choice-button:hover:not(:disabled) { background: #ffffff; }
 .consumable-buy:disabled, .ammo-choice-button:disabled {
@@ -1253,8 +1229,6 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
 .fullscreen-panel > .support-actions,
 .fullscreen-panel > .difficulty-grid,
 .fullscreen-panel > .difficulty-panel-actions,
-.fullscreen-panel > .shop-tabs,
-.fullscreen-panel > #shop-upgrades,
 .fullscreen-panel > #shop-consumables,
 .fullscreen-panel > .quest-tabs,
 .fullscreen-panel > .quest-reset,
@@ -1514,12 +1488,12 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   .touch-reload { right: 90px; bottom: 18px; width: 52px; height: 52px; border-radius: 50%; font-size: 17px; }
   .touch-zoom { right: 150px; bottom: 18px; width: 52px; height: 52px; border-radius: 50%; font-size: 16px; }
   .touch-zoom[aria-pressed="true"] { border-color: var(--accent-sand); color: var(--accent-sand); background: rgba(74, 58, 26, .72); }
-  .touch-interact { left: calc(50% - 62px); bottom: 12px; width: 52px; height: 52px; border-radius: 50%; font-size: 18px; }
+  .touch-interact { left: 50%; bottom: 12px; width: 52px; height: 52px; transform: translateX(-50%); border-radius: 50%; font-size: 18px; }
   .touch-interact[hidden] { display: none !important; }
   .touch-drive {
-    left: 50%; bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    left: clamp(8px, calc(50% - 162px), 320px);
     width: 84px; height: 42px; display: flex; flex-direction: row; gap: 5px;
-    transform: translateX(-50%); border-radius: 8px; font-size: 14px;
+    border-radius: 8px; font-size: 14px;
     border-color: rgba(108, 157, 111, .6);
     background: linear-gradient(145deg, rgba(47, 66, 49, .96), rgba(22, 32, 24, .96));
   }
@@ -1640,19 +1614,14 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   .difficulty-card > span:last-child { font-size: 10px; line-height: 1.3; }
   .setting-row { margin-bottom: 7px; font-size: 11px; }
   .setting-row input[type="range"], .setting-row select { width: 130px; }
-  .inv-grid { max-height: 38dvh; gap: 6px; margin-bottom: 8px; }
-  .inv-item { gap: 6px; padding: 7px; }
-  .inv-info { gap: 6px; }
-  .inv-icon { flex-basis: 22px; font-size: 17px; }
-  .inv-info b { font-size: 11px; }
-  .inv-info span { font-size: 10px; line-height: 1.3; }
-  .inv-btn { min-width: 84px; padding: 6px; font-size: 10px; }
   .consumable-grid, .ammo-selection-list { grid-template-columns: 1fr; max-height: 48dvh; }
-  .consumable-item { grid-template-columns: 24px minmax(0, 1fr) 54px 84px; gap: 7px; padding: 7px; }
-  .ammo-choice { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 7px; padding: 7px; }
-  .consumable-info b, .ammo-choice-info b { font-size: 11px; }
-  .consumable-info small, .consumable-total { font-size: 10px; }
-  .consumable-buy, .ammo-choice-button { min-height: 30px; padding: 5px 7px; font-size: 10px; }
+  .consumable-item { grid-template-columns: 26px minmax(0, 1fr) 56px 90px; gap: 8px; padding: 9px; }
+  .ammo-choice { grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; padding: 9px; }
+  .consumable-info b, .ammo-choice-info b { font-size: 12px; }
+  .consumable-info span, .ammo-choice-info span { font-size: 11px; }
+  .consumable-info small, .consumable-total { font-size: 11px; }
+  .consumable-quantity { width: 56px; min-height: 36px; padding: 6px; font-size: 11px; }
+  .consumable-buy, .ammo-choice-button { min-height: 36px; padding: 7px 9px; font-size: 11px; }
   .ammo-selection-panel { max-height: 88vh; max-height: 88dvh; }
   .ammo-selection-actions .menu-btn { padding: 8px; font-size: 10px; letter-spacing: 0.04em; }
   #panel-profile {
@@ -1771,29 +1740,18 @@ body.auth-pending #loading-screen.is-hidden { opacity: 1; visibility: visible; }
   .screen-back { top: 7px; left: 8px; min-height: 32px; padding: 6px 9px; font-size: 9px; }
 
   #panel-inventory { min-height: 0; }
-  #panel-inventory > .shop-tabs { flex: 0 0 auto; gap: 6px; margin: 0 0 7px; }
   #panel-inventory .shop-tab { min-height: 32px; padding: 5px 8px; gap: 5px; font-size: 10px; }
   #panel-inventory > .shop-tab-panel:not([hidden]) {
     display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; overflow: hidden;
   }
-  #panel-inventory .inv-grid {
-    flex: 1 1 0; min-height: 0; max-height: none; gap: 5px; margin: 0;
-    align-content: start; padding-right: 3px;
-  }
-  #panel-inventory .inv-item { gap: 6px; padding: 5px 7px; }
-  #panel-inventory .inv-info { gap: 6px; }
-  #panel-inventory .inv-icon { flex-basis: 22px; font-size: 17px; }
-  #panel-inventory .inv-info b { margin-bottom: 1px; font-size: 11px; }
-  #panel-inventory .inv-info span { font-size: 10px; }
-  #panel-inventory .inv-btn { min-width: 82px; padding: 6px 8px; font-size: 10px; }
   #panel-inventory .consumable-grid {
     flex: 1 1 0; min-height: 0; max-height: none; grid-template-columns: minmax(0, 1fr);
-    align-content: start; gap: 5px; padding: 0 3px 0 0;
+    align-content: start; gap: 8px; padding: 0 3px 0 0;
   }
-  #panel-inventory .consumable-item { grid-template-columns: 20px minmax(0, 1fr) 48px 78px; gap: 5px; padding: 5px; }
-  #panel-inventory .consumable-icon { font-size: 17px; }
-  #panel-inventory .consumable-quantity { width: 48px; min-height: 28px; padding: 4px; font-size: 10px; }
-  #panel-inventory .consumable-buy { min-height: 28px; padding: 4px 6px; font-size: 9px; }
+  #panel-inventory .consumable-item { grid-template-columns: 24px minmax(0, 1fr) 54px 86px; gap: 7px; padding: 8px; }
+  #panel-inventory .consumable-icon { font-size: 19px; }
+  #panel-inventory .consumable-quantity { width: 54px; min-height: 34px; padding: 6px; font-size: 11px; }
+  #panel-inventory .consumable-buy { min-height: 34px; padding: 7px 8px; font-size: 10px; }
 
   #panel-quests > .quest-tabs { flex: 0 0 auto; gap: 6px; margin-bottom: 6px; }
   #panel-quests .quest-tab { min-height: 32px; padding: 5px 8px; gap: 5px; font-size: 10px; }

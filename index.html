@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <title>Sky Keeper — симулятор ПВО</title>
   
-  <meta name="app-build" content="20261218-1841">
+  <meta name="app-build" content="20261218-1937">
   <meta name="application-name" content="Sky Keeper">
   <meta name="theme-color" content="#0b1710">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -59,7 +59,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=20261218-1841">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=20261218-1841">
   <link rel="manifest" href="manifest.json?v=20261218-1841">
-  <link rel="stylesheet" href="css/style.css?v=20261218-1841">
+  <link rel="stylesheet" href="css/style.css?v=20261218-1937">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body class="auth-pending">
@@ -354,18 +354,7 @@
   <div id="panel-inventory" class="modal-panel fullscreen-panel" hidden>
     <button id="btn-inv-back" class="menu-btn secondary screen-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="back">Назад</span></button>
     <h2><i class="fa-solid fa-shop heading-icon" aria-hidden="true"></i><span data-i18n="inventoryTitle">МАГАЗИН</span></h2>
-    <div class="shop-tabs" role="tablist" aria-label="Магазин" data-i18n-aria-label="inventory">
-      <button id="shop-tab-upgrades" class="shop-tab active" type="button" role="tab" aria-selected="true" aria-controls="shop-upgrades" data-shop-tab="upgrades">
-        <i class="fa-solid fa-screwdriver-wrench" aria-hidden="true"></i><span data-i18n="shopUpgrades">Улучшения</span>
-      </button>
-      <button id="shop-tab-consumables" class="shop-tab" type="button" role="tab" aria-selected="false" aria-controls="shop-consumables" data-shop-tab="consumables">
-        <i class="fa-solid fa-boxes-stacked" aria-hidden="true"></i><span data-i18n="shopConsumables">Расходники</span>
-      </button>
-    </div>
-    <section id="shop-upgrades" class="shop-tab-panel" role="tabpanel" aria-labelledby="shop-tab-upgrades">
-      <div class="inv-grid" id="inv-list"></div>
-    </section>
-    <section id="shop-consumables" class="shop-tab-panel" role="tabpanel" aria-labelledby="shop-tab-consumables" hidden>
+    <section id="shop-consumables" class="shop-tab-panel">
       <div class="shop-tabs consumable-category-tabs" role="tablist" aria-label="Категории расходников" data-i18n-aria-label="consumableCategories">
         <button id="consumable-category-ammo" class="shop-tab consumable-category-tab active" type="button" role="tab" aria-selected="true" aria-controls="consumable-list" data-consumable-category="ammo">
           <i class="fa-solid fa-bullseye" aria-hidden="true"></i><span data-i18n="consumableCategoryAmmo">ПАТРОНЫ</span>
@@ -584,10 +573,10 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="js/firebase-config.js?v=20261218-1841"></script>
-<script src="js/config.js?v=20261218-1841"></script>
-<script src="js/armament.js?v=20261218-1841"></script>
+<script src="js/config.js?v=20261218-1923"></script>
+<script src="js/armament.js?v=20261218-1923"></script>
 <script src="js/quests.js?v=20261218-1841"></script>
-<script src="js/shop.js?v=20261218-1841"></script>
+<script src="js/shop.js?v=20261218-1937"></script>
 <script src="js/textures.js?v=20261218-1841"></script>
 <script src="js/audio.js?v=20261218-1841"></script>
 <script src="js/world.js?v=20261218-1841"></script>
@@ -598,8 +587,8 @@
 <script src="js/pickup-model2.js?v=20261218-1841"></script>
 <script src="js/pickup-model3.js?v=20261218-1841"></script>
 <script src="js/entities.js?v=20261218-1841"></script>
-<script src="js/hud.js?v=20261218-1841"></script>
+<script src="js/hud.js?v=20261218-1937"></script>
 <script src="js/main.js?v=20261218-1841"></script>
-<script src="js/auth.js?v=20261218-1841"></script>
+<script src="js/auth.js?v=20261218-1923"></script>
 </body>
 </html>

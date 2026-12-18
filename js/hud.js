@@ -139,8 +139,7 @@ window.PVO = window.PVO || {};
         }
       }
       if (screen === 'inventory') {
-        PVO.ui.renderInventory();
-        if (PVO.shop) PVO.shop.selectShopTab('upgrades');
+        PVO.shop.renderConsumables();
       }
       if (screen === 'quests') PVO.quests.render();
       if (screen === 'ammo-selection') PVO.shop.renderAmmoSelection();
@@ -242,8 +241,6 @@ window.PVO = window.PVO || {};
         btnEndShift.hidden = !PVO.state.missionStarted || PVO.state.dead;
       }
       if (panelInventory.style.display !== 'none' &&
-          !document.getElementById('shop-upgrades').hidden) PVO.ui.renderInventory();
-      if (panelInventory.style.display !== 'none' &&
           !document.getElementById('shop-consumables').hidden) PVO.shop.renderConsumables();
       if (panelQuests.style.display !== 'none') PVO.quests.render();
       if (panelAmmoSelection.style.display !== 'none') PVO.shop.renderAmmoSelection();
@@ -255,64 +252,6 @@ window.PVO = window.PVO || {};
     completeInitialLoad() {
       const remaining = Math.max(0, 1400 - (performance.now() - loadingStartedAt));
       PVO.ui.showLoading(Math.max(1000, remaining));
-    },
-
-    renderInventory() {
-      const list = document.getElementById('inv-list');
-      list.innerHTML = '';
-      PVO.INVENTORY_ITEMS.forEach(item => {
-        const isOwned = !!PVO.profile.owned[item.id];
-        const row = document.createElement('div');
-        row.className = 'inv-item' + (isOwned ? ' owned' : '');
-
-        const info = document.createElement('div');
-        info.className = 'inv-info';
-        const itemIcon = document.createElement('i');
-        itemIcon.className = `fa-solid ${item.icon} inv-icon`;
-        itemIcon.setAttribute('aria-hidden', 'true');
-        const itemText = document.createElement('div');
-        itemText.className = 'inv-text';
-        const itemName = document.createElement('b');
-        itemName.textContent = PVO.t(item.nameKey);
-        const itemDescription = document.createElement('span');
-        itemDescription.textContent = PVO.t(item.descKey);
-        itemText.append(itemName, itemDescription);
-        info.append(itemIcon, itemText);
-
-        const btn = document.createElement('button');
-        if (isOwned) {
-          btn.className = 'inv-btn equipped';
-          const icon = document.createElement('i');
-          icon.className = 'fa-solid fa-check';
-          icon.setAttribute('aria-hidden', 'true');
-          const label = document.createElement('span');
-          label.textContent = PVO.t('equipped');
-          btn.append(icon, label);
-        } else {
-          btn.className = 'inv-btn buy';
-          const icon = document.createElement('i');
-          icon.className = 'fa-solid fa-cart-shopping';
-          icon.setAttribute('aria-hidden', 'true');
-          const label = document.createElement('span');
-          PVO.setMoneyText(label, PVO.t('buy', { price: item.price }));
-          btn.append(icon, label);
-          btn.disabled = PVO.profile.dollars < item.price;
-          btn.addEventListener('click', () => {
-            if (PVO.profile.dollars >= item.price) {
-              PVO.profile.dollars -= item.price;
-              PVO.profile.owned[item.id] = true;
-              PVO.saveProfile('urgent');
-              PVO.applyUpgrades();
-              PVO.updateMoneyUI();
-              PVO.ui.renderInventory();
-            }
-          });
-        }
-
-        row.appendChild(info);
-        row.appendChild(btn);
-        list.appendChild(row);
-      });
     },
 
     renderProfile() {
@@ -444,7 +383,6 @@ window.PVO = window.PVO || {};
       });
       document.getElementById('btn-ammo-shop').addEventListener('click', () => {
         PVO.ui.showMenuScreen('inventory');
-        PVO.shop.selectShopTab('consumables');
         PVO.shop.selectConsumableCategory(PVO.isZRKSelected() ? 'zrk' : 'ammo');
       });
       document.getElementById('btn-settings').addEventListener('click', () => PVO.ui.showMenuScreen('settings'));

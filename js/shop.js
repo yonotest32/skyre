@@ -15,7 +15,6 @@ window.PVO = window.PVO || {};
 
   const consumableList = document.getElementById('consumable-list');
   const ammoSelectionList = document.getElementById('ammo-selection-list');
-  const tabButtons = Array.from(document.querySelectorAll('.shop-tab[data-shop-tab]'));
   const consumableCategoryTabs = Array.from(document.querySelectorAll('.consumable-category-tab'));
   const garageName = document.getElementById('garage-vehicle-name');
   const garageDescription = document.getElementById('garage-vehicle-description');
@@ -447,25 +446,12 @@ window.PVO = window.PVO || {};
     });
   }
 
-  function selectShopTab(tabName) {
-    tabButtons.forEach(tab => {
-      const selected = tab.dataset.shopTab === tabName;
-      tab.classList.toggle('active', selected);
-      tab.setAttribute('aria-selected', selected ? 'true' : 'false');
-    });
-    document.getElementById('shop-upgrades').hidden = tabName !== 'upgrades';
-    document.getElementById('shop-consumables').hidden = tabName !== 'consumables';
-    if (tabName === 'consumables') renderConsumables();
-  }
-
   function selectConsumableCategory(category) {
     if (category !== 'ammo' && category !== 'zrk') return false;
     consumableCategory = category;
     renderConsumables();
     return true;
   }
-
-  tabButtons.forEach(tab => tab.addEventListener('click', () => selectShopTab(tab.dataset.shopTab)));
 
   PVO.shop = {
     openGarage,
@@ -474,7 +460,6 @@ window.PVO = window.PVO || {};
     selectVehicle,
     renderConsumables,
     renderAmmoSelection,
-    selectShopTab,
     selectConsumableCategory
   };
   PVO.ammunition = { consumeRound, flush: flushAmmoStock };
