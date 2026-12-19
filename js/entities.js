@@ -461,12 +461,19 @@ window.PVO = window.PVO || {};
               addCyl,
               variant: 'compact'
             })
-            : PVO.createMachineGunModel({
-              pickupGroup: pickupModel.group,
-              materials: pickupModel.materials,
-              textures,
-              addBox
-            });
+            : weaponId === 'machinegun2'
+              ? PVO.createMachineGun2Model({
+                pickupGroup: pickupModel.group,
+                materials: pickupModel.materials,
+                textures,
+                addBox
+              })
+              : PVO.createMachineGunModel({
+                pickupGroup: pickupModel.group,
+                materials: pickupModel.materials,
+                textures,
+                addBox
+              });
           pickupModel.attachMachineGun(weapon);
         }
         vehicle = { pickupModel, weapon };
@@ -481,6 +488,7 @@ window.PVO = window.PVO || {};
       PVO.pickupGroup = pickupGroup;
       PVO.activeVehicleId = vehicleId;
       PVO.activeWeaponId = weaponId;
+      PVO.activeWeaponModel = weaponModel;
       PVO.activeZRKLauncher = vehicleId === 'strela10' || weaponId === 'zrk2m' ? weaponModel : null;
       PVO.turretBase = weaponModel.turretBase;
       PVO.turretYaw = weaponModel.turretYaw;
@@ -533,12 +541,19 @@ window.PVO = window.PVO || {};
           addCyl,
           variant: 'compact'
         })
-        : PVO.createMachineGunModel({
+        : weaponId === 'machinegun2'
+          ? PVO.createMachineGun2Model({
             pickupGroup: pickupModel.group,
             materials: pickupModel.materials,
             textures,
             addBox
-          });
+          })
+          : PVO.createMachineGunModel({
+              pickupGroup: pickupModel.group,
+              materials: pickupModel.materials,
+              textures,
+              addBox
+            });
       pickupModel.attachMachineGun(weapon);
       return pickupModel.group;
     };

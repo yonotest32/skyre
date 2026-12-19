@@ -821,7 +821,7 @@ window.PVO = window.PVO || {};
       const weaponPanel = document.getElementById('weapon-panel');
       const zrkReticle = document.getElementById('zrk-reticle');
       const zrkAmmoCount = document.getElementById('zrk-ammo-count');
-      weaponPanel.hidden = zrkSelected;
+      weaponPanel.hidden = zrkSelected || !state.onTurret;
       zrkReticle.hidden = !zrkActive;
       zrkReticle.classList.toggle('strela-reticle', PVO.activeVehicleId === 'strela10');
       zrkAmmoCount.hidden = !zrkActive;
@@ -906,7 +906,8 @@ window.PVO = window.PVO || {};
       else if (state.overheated) hint.textContent = PVO.t('overheatedHint');
       else if (state.drivingPickup) hint.textContent = PVO.t('drivingHint');
       else if (!state.onTurret) hint.textContent = PVO.t('walkingHint');
-      else if (state.ammo <= 0 && state.reserveAmmo <= 0) hint.textContent = PVO.t('ammoOutOfStock');
+      else if (state.ammo < (PVO.activeWeaponId === 'machinegun2' ? 2 : 1) &&
+          state.reserveAmmo <= 0) hint.textContent = PVO.t('ammoOutOfStock');
       else if (state.ammo < 35 && state.reserveAmmo > 0) hint.textContent = PVO.t('lowAmmoHint');
       else hint.textContent = '';
 

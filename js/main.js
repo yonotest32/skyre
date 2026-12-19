@@ -32,6 +32,7 @@
   };
   PVO.applyViewDistance();
   const turretCamLocalPos = new THREE.Vector3(0, 0.20, 0.36);
+  const zu23CamLocalPos = new THREE.Vector3(0, 0.20, 0.85);
   const zrkCamLocalPos = new THREE.Vector3(0, 0.12, 0.18);
 
   const difficultyPresets = {
@@ -81,7 +82,7 @@
     shotCounter: 0,
 
     ammo: 0,
-    maxAmmo: 200,
+    maxAmmo: 100,
     reserveAmmo: 0,
     freeAmmo: 0,
     ammoType: '12-7x108',
@@ -401,8 +402,12 @@
     });
   });
 
+  function getWeaponMagazineCapacity() {
+    return PVO.activeWeaponId === 'machinegun2' ? 200 : 100;
+  }
+
   PVO.applyUpgrades = function () {
-    state.maxAmmo = PVO.profile.owned.belt400 ? 400 : PVO.profile.owned.belt300 ? 300 : 200;
+    state.maxAmmo = getWeaponMagazineCapacity();
     if (state.ammo > state.maxAmmo) state.ammo = state.maxAmmo;
   };
 
@@ -421,6 +426,7 @@
   const shockwavePool = [];
   const explosionLights = [];
   const impactSites = [];
+  const droneAttackTarget = new THREE.Vector3();
   const EXPLOSION_SIZE_MULTIPLIER = 3.5;
   const zrkCameraOrigin = new THREE.Vector3();
   const pickupFireLocalPos = new THREE.Vector3();
@@ -443,11 +449,12 @@
 
   function placeTurretCamera() {
     const zrkSight = getZRKCameraMount();
-    const cameraMount = zrkSight || PVO.turretPitch;
+    const zu23Sight = !zrkSight && PVO.activeWeaponId === 'machinegun2';
+    const cameraMount = zrkSight || (zu23Sight ? PVO.gunGroup : PVO.turretPitch);
     if (camera.parent !== cameraMount) cameraMount.add(camera);
     camera.position.copy(zrkSight
       ? (PVO.activeVehicleId === 'strela10' ? zrkCameraOrigin : zrkCamLocalPos)
-      : turretCamLocalPos);
+      : zu23Sight ? zu23CamLocalPos : turretCamLocalPos);
     camera.rotation.set(0, 0, 0);
   }
 
@@ -1280,17 +1287,13 @@
   function createDroneBuildingImpactSite(position) {
     const firePosition = position.clone();
     firePosition.y += 1.1;
-    const light = new THREE.PointLight(0xff6b1a, 2.4, 34, 2);
-    light.position.copy(firePosition);
-    scene.add(light);
     impactSites.push({
       mesh: null,
-      light,
       position: firePosition,
+      hasFire: true,
       smokeRemaining: 20,
       smokeTimer: 0,
-      fireTimer: 0,
-      phase: Math.random() * Math.PI * 2
+      fireTimer: 0
     });
   }
 
@@ -1324,7 +1327,8 @@
     if (ammoEmptyEndTimer) return;
     ammoEmptyEndTimer = window.setTimeout(() => {
       ammoEmptyEndTimer = null;
-      if (state.missionStarted && state.ammo <= 0 && state.reserveAmmo <= 0 && state.freeAmmo <= 0) {
+      const roundsPerShot = PVO.activeWeaponId === 'machinegun2' ? 2 : 1;
+      if (state.missionStarted && state.ammo < roundsPerShot && state.reserveAmmo <= 0) {
         PVO.endMission('ammo-empty');
       }
     }, 1600);
@@ -1340,16 +1344,18 @@
       Array.isArray(PVO.muzzleFlashMeshes) ? PVO.muzzleFlashMeshes.length : 0,
       Array.isArray(PVO.muzzleLocalPositions) ? PVO.muzzleLocalPositions.length : 0
     );
-    if (barrelCount === 0) {
+    const dualBarrel = PVO.activeWeaponId === 'machinegun2';
+    const roundsPerShot = dualBarrel ? 2 : 1;
+    if (barrelCount < roundsPerShot) {
       state.firing = false;
       console.error('Cannot fire: machine-gun barrel assets are not initialized.');
       return;
     }
-    if (state.ammo <= 0) {
+    if (state.ammo < roundsPerShot) {
       if (state.reserveAmmo > 0 && !state.reloading) startReload();
       else if (state.reserveAmmo <= 0) {
         state.firing = false;
-        if (!ammoEmptyEndTimer) PVO.endMission('ammo-empty');
+        scheduleAmmoEmptyEnd();
       }
       return;
     }
@@ -1357,55 +1363,30 @@
       return;
     }
 
-    if (state.freeAmmo > 0) {
-      state.freeAmmo--;
-    } else if (!PVO.ammunition.consumeRound(state.ammoType)) {
+    const paidRoundsNeeded = roundsPerShot - Math.min(roundsPerShot, state.freeAmmo);
+    if ((PVO.profile.ammoStock[state.ammoType] || 0) < paidRoundsNeeded) {
       state.ammo = 0;
       state.reserveAmmo = 0;
       state.firing = false;
       PVO.endMission('ammo-empty');
       return;
     }
-    state.ammo--;
-    state.shotCounter++;
-    state.barrelIdx = (state.barrelIdx + 1) % barrelCount;
-    const idx = state.barrelIdx;
     const ammoType = PVO.AMMUNITION_BY_ID[state.ammoType];
-    const isTracer = ammoType.tracer || (PVO.profile.owned.redTracers && state.shotCounter % 2 === 0);
+    const barrelIndices = dualBarrel
+      ? [0, 1]
+      : [(state.barrelIdx + 1) % barrelCount];
+    state.barrelIdx = barrelIndices[barrelIndices.length - 1];
 
     const heatStep = PVO.profile.owned.coolingPro ? 1.1 : PVO.profile.owned.cooling ? 1.5 : 2.35;
-    state.heat = Math.min(100, state.heat + heatStep);
+    const heatMultiplier = dualBarrel ? 1.12 : 1;
+    state.heat = Math.min(100, state.heat + heatStep * roundsPerShot * heatMultiplier);
     if (state.heat >= 100) {
       state.overheated = true;
       sound.playReloadCool();
     }
 
-    PVO.barrelAssemblies[idx].recoil = 0.14;
-    const flash = PVO.muzzleFlashMeshes[idx];
-    flash.visible = true;
-    flash.rotation.z = Math.random() * Math.PI;
-    flash.scale.setScalar(0.85 + Math.random() * 0.45);
-    setTimeout(() => { flash.visible = false; }, 38);
-
-    PVO.muzzleLight.intensity = 7.5;
-    state.shake = Math.min(0.10, state.shake + 0.018);
-
-    sound.playShot(idx);
-    spawnCasing(idx);
-
-    const startPos = PVO.muzzleLocalPositions[idx].clone();
-    PVO.gunGroup.localToWorld(startPos);
-
-    const aimPoint = new THREE.Vector3(0, 0.20, -240);
-    PVO.turretPitch.localToWorld(aimPoint);
-    const dir = aimPoint.sub(startPos).normalize();
-
     const spreadFactor = PVO.profile.owned.stabilizer ? 0.55 : 1;
     const spread = (state.zoomed ? 0.0020 : 0.0035) * spreadFactor;
-    dir.x += (Math.random() - 0.5) * spread;
-    dir.y += (Math.random() - 0.5) * spread;
-    dir.z += (Math.random() - 0.5) * spread;
-    dir.normalize();
 
     let tracerMaterial = PVO.profile.owned.redTracers ? redTracerMat : tracerMat;
     if (ammoType.tracer) {
@@ -1414,20 +1395,64 @@
       }
       tracerMaterial = tracerMaterials.get(ammoType.id);
     }
-    const mesh = new THREE.Mesh(isTracer ? tracerGeo : bulletGeo, isTracer ? tracerMaterial : bulletMat);
-    mesh.position.copy(startPos);
-    mesh.lookAt(startPos.clone().add(dir));
-    scene.add(mesh);
+    for (const idx of barrelIndices) {
+      if (state.freeAmmo > 0) state.freeAmmo--;
+      else if (!PVO.ammunition.consumeRound(state.ammoType)) {
+        state.ammo = 0;
+        state.reserveAmmo = 0;
+        state.firing = false;
+        PVO.endMission('ammo-empty');
+        return;
+      }
+      state.ammo--;
+      state.shotCounter++;
+      const isTracer = ammoType.tracer ||
+        (PVO.profile.owned.redTracers && state.shotCounter % 2 === 0);
 
-    bullets.push({
-      mesh,
-      pos: startPos.clone(),
-      prevPos: startPos.clone(),
-      vel: dir.multiplyScalar(430),
-      life: 2.6,
-      isTracer
-    });
-    if (state.ammo <= 0 && state.reserveAmmo <= 0 && state.freeAmmo <= 0) {
+      if (dualBarrel) {
+        PVO.activeWeaponModel.triggerShot(idx);
+      } else {
+        PVO.barrelAssemblies[idx].recoil = 0.14;
+        const flash = PVO.muzzleFlashMeshes[idx];
+        flash.visible = true;
+        flash.rotation.z = Math.random() * Math.PI;
+        flash.scale.setScalar(0.85 + Math.random() * 0.45);
+        setTimeout(() => { flash.visible = false; }, 38);
+        spawnCasing(idx);
+      }
+
+      const startPos = PVO.muzzleLocalPositions[idx].clone();
+      PVO.gunGroup.localToWorld(startPos);
+      const aimPoint = new THREE.Vector3(0, 0.20, -240);
+      PVO.turretPitch.localToWorld(aimPoint);
+      const dir = aimPoint.sub(startPos).normalize();
+      dir.x += (Math.random() - 0.5) * spread;
+      dir.y += (Math.random() - 0.5) * spread;
+      dir.z += (Math.random() - 0.5) * spread;
+      dir.normalize();
+
+      const mesh = new THREE.Mesh(isTracer ? tracerGeo : bulletGeo, isTracer ? tracerMaterial : bulletMat);
+      mesh.position.copy(startPos);
+      mesh.lookAt(startPos.clone().add(dir));
+      scene.add(mesh);
+      bullets.push({
+        mesh,
+        pos: startPos.clone(),
+        prevPos: startPos.clone(),
+        vel: dir.multiplyScalar(430),
+        life: 2.6,
+        isTracer
+      });
+    }
+    if (dualBarrel) {
+      sound.playZu23Shot();
+      state.shake = Math.min(0.18, state.shake + 0.045);
+    } else {
+      PVO.muzzleLight.intensity = 7.5;
+      sound.playShot(barrelIndices[0]);
+      state.shake = Math.min(0.10, state.shake + 0.018);
+    }
+    if (state.ammo < roundsPerShot && state.reserveAmmo <= 0) {
       scheduleAmmoEmptyEnd();
     }
   }
@@ -1460,9 +1485,6 @@
 
   function takeImpactDamage() {
     if (state.dead) return;
-    pickupFireRemaining = 12;
-    pickupFireTimer = 0;
-    blackenPickup();
     state.missed++;
     const difficulty = difficultyPresets[state.difficulty] || difficultyPresets.medium;
     const armor = !!PVO.profile.owned.armor;
@@ -1489,6 +1511,12 @@
     } else {
       PVO.ui.showInjured();
     }
+  }
+
+  function damagePickup() {
+    pickupFireRemaining = 12;
+    pickupFireTimer = 0;
+    blackenPickup();
   }
 
   function blackenPickup() {
@@ -1626,9 +1654,15 @@
       : requestedAmmoType;
     if (!zrkSelected && !ammoType) return false;
     const stockAmmo = Math.max(0, Math.floor(PVO.profile.ammoStock[ammoType.id] || 0));
-    const freeAmmo = !zrkSelected && ammoType.id === PVO.FREE_MISSION_AMMO.id
+    const starterAmmo = !zrkSelected && ammoType.id === PVO.FREE_MISSION_AMMO.id
       ? PVO.FREE_MISSION_AMMO.count
       : 0;
+    let beltBonusAmmo = 0;
+    if (!zrkSelected) {
+      if (PVO.profile.owned.belt400) beltBonusAmmo = 100;
+      else if (PVO.profile.owned.belt300) beltBonusAmmo = 50;
+    }
+    const freeAmmo = starterAmmo + beltBonusAmmo;
     const availableAmmo = stockAmmo + freeAmmo;
     if (!zrkSelected && availableAmmo <= 0) return false;
     if (PVO.applySelectedVehicle) PVO.applySelectedVehicle(true);
@@ -1675,9 +1709,7 @@
     state.overheated = false;
     state.heat = 0;
     state.shake = 0;
-    const hasBelt400 = !!PVO.profile.owned.belt400;
-    const hasBelt300 = !!PVO.profile.owned.belt300;
-    state.maxAmmo = hasBelt400 ? 400 : hasBelt300 ? 300 : 200;
+    state.maxAmmo = getWeaponMagazineCapacity();
     const missionAmmo = zrkSelected ? 0 : availableAmmo;
     state.ammoType = ammoType.id;
     state.ammo = Math.min(missionAmmo, state.maxAmmo);
@@ -2167,10 +2199,22 @@
       e.preventDefault();
     }
 
-    if (e.code === 'Space') PVO.jump();
+    if (e.code === 'Space') {
+      if (state.onTurret && PVO.isZRKSelected()) {
+        PVO.fireZRK();
+      } else if (state.onTurret) {
+        state.firing = true;
+      } else {
+        PVO.jump();
+      }
+      e.preventDefault();
+    }
   });
 
-  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+    if (e.code === 'Space') state.firing = false;
+  });
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -2804,11 +2848,19 @@
       camera.rotation.x = state.pitch;
     }
 
-    PVO.muzzleLight.intensity = Math.max(0, PVO.muzzleLight.intensity - dt * 75);
+    const hasZu23Effects = PVO.activeWeaponId === 'machinegun2' &&
+      PVO.activeWeaponModel && typeof PVO.activeWeaponModel.updateEffects === 'function';
+    if (hasZu23Effects) {
+      PVO.activeWeaponModel.updateEffects(dt);
+    } else {
+      PVO.muzzleLight.intensity = Math.max(0, PVO.muzzleLight.intensity - dt * 75);
+    }
     for (let i = 0; i < PVO.barrelAssemblies.length; i++) {
       const ba = PVO.barrelAssemblies[i];
-      ba.recoil = THREE.MathUtils.lerp(ba.recoil, 0, dt * 22);
-      ba.group.position.z = ba.recoil;
+      if (!hasZu23Effects) {
+        ba.recoil = THREE.MathUtils.lerp(ba.recoil, 0, dt * 22);
+        ba.group.position.z = ba.recoil;
+      }
       const beltLink = PVO.ammoBeltLinks[i];
       if (beltLink) {
         beltLink.position.y = (state.onTurret && state.firing && state.ammo > 0 && !state.reloading && !state.overheated)
@@ -2931,9 +2983,8 @@
             const sway = Math.sin(d.age * 1.15 + d.phase) * 14;
             d.vel.copy(d.baseDir).multiplyScalar(d.speed).addScaledVector(perp, sway);
           } else if (d.mode === 'attack') {
-            const target = PVO.pickupGroup.position.clone();
-            target.y += 2.2;
-            const desired = target.sub(d.pos).normalize().multiplyScalar(d.speed * 1.08);
+            camera.getWorldPosition(droneAttackTarget);
+            const desired = droneAttackTarget.clone().sub(d.pos).normalize().multiplyScalar(d.speed * 1.08);
             d.vel.lerp(desired, dt * 1.6);
           }
 
@@ -2967,10 +3018,20 @@
             }
           }
 
-          if (d.mode === 'attack' && d.pos.distanceTo(PVO.pickupGroup.position) < 9.5) {
-            spawnExplosion(d.pos, true);
-            takeImpactDamage();
-            d.alive = false;
+          if (d.mode === 'attack') {
+            camera.getWorldPosition(droneAttackTarget);
+            const hitPlayer = d.pos.distanceTo(droneAttackTarget) < 9.5;
+            const hitPickup = d.pos.distanceTo(PVO.pickupGroup.position) < 5.5;
+            if (hitPlayer || hitPickup) {
+              spawnExplosion(d.pos, true);
+              if (hitPickup) damagePickup();
+              if (hitPlayer) takeImpactDamage();
+              else state.missed++;
+              d.alive = false;
+            } else if (d.pos.length() > 740 && d.age > 5) {
+              state.missed++;
+              d.alive = false;
+            }
           } else if (d.pos.length() > 740 && d.age > 5) {
             state.missed++;
             d.alive = false;
@@ -2981,9 +3042,8 @@
       for (const site of impactSites) {
         site.smokeRemaining = Math.max(0, site.smokeRemaining - dt);
         site.smokeTimer -= dt;
-        if (site.light && site.smokeRemaining > 0) {
+        if (site.hasFire && site.smokeRemaining > 0) {
           site.fireTimer -= dt;
-          site.light.intensity = 2.2 + (0.5 + 0.5 * Math.sin(performance.now() * 0.012 + site.phase)) * 1.1;
           if (site.fireTimer <= 0) {
             site.fireTimer = 0.12;
             const flamePos = site.position.clone();
@@ -3009,7 +3069,7 @@
 
         if (site.smokeRemaining > 0 && site.smokeTimer <= 0) {
           const smokePos = site.position.clone();
-          const spread = site.light ? 1.2 : 2.5;
+          const spread = site.hasFire ? 1.2 : 2.5;
           smokePos.x += (Math.random() - 0.5) * spread;
           smokePos.z += (Math.random() - 0.5) * spread;
           const smokeVelocity = new THREE.Vector3(
@@ -3027,11 +3087,7 @@
             true,
             0.32
           );
-          site.smokeTimer = site.light ? 0.34 : 0.42;
-        }
-        if (site.smokeRemaining <= 0 && site.light) {
-          scene.remove(site.light);
-          site.light = null;
+          site.smokeTimer = site.hasFire ? 0.34 : 0.42;
         }
       }
 

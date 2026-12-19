@@ -1011,6 +1011,15 @@ html.touch-device .controls-touch { display: grid; }
 }
 .language-option.active { color: #141615; background: var(--text-main); border-color: var(--text-main); }
 .language-option img { width: 20px; height: 15px; border-radius: 2px; object-fit: cover; }
+.settings-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 24px;
+  width: min(760px, 100%); margin: 0 auto;
+}
+.settings-grid .setting-row { min-width: 0; margin: 0; gap: 8px; font-size: 12px; }
+.settings-grid .setting-row label { min-width: 0; }
+.settings-grid .setting-row input[type="range"],
+.settings-grid .setting-row select { width: min(180px, 46%); }
+.settings-grid #touch-layout-setting { grid-column: 1 / -1; }
 
 .difficulty-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .difficulty-card {
@@ -1458,6 +1467,10 @@ html.touch-device .controls-touch { display: grid; }
   .loading-card h1 { margin-bottom: 9px; }
   .setting-row { gap: 10px; font-size: 11px; }
   .setting-row input[type="range"], .setting-row select { width: 145px; }
+  .settings-grid { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .settings-grid .setting-row { min-height: 34px; margin: 0; gap: 6px; font-size: 10px; }
+  .settings-grid .setting-row input[type="range"],
+  .settings-grid .setting-row select { width: min(130px, 36vw); }
   .language-switch { gap: 3px; }
   .language-option { padding: 6px; }
   #stats-panel { left: 8px; top: 8px; padding: 7px 9px; font-size: 10px; }
@@ -1899,7 +1912,7 @@ html.touch-device .controls-touch { display: grid; }
   #panel-quests .quest-claim { min-width: 72px; padding: 4px 6px; font-size: 9px; }
 
   #panel-settings { min-height: 0; }
-  #panel-settings .setting-row { gap: 6px; margin-bottom: 6px; font-size: 10px; }
+  #panel-settings .settings-grid .setting-row { min-height: 32px; gap: 6px; margin: 0; font-size: 10px; }
   #panel-settings .setting-row input[type="range"],
   #panel-settings .setting-row select { width: min(130px, 36vw); }
   #panel-settings .setting-row input[type="checkbox"] { width: 16px; height: 16px; }

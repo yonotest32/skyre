@@ -157,6 +157,41 @@ window.PVO = window.PVO || {};
       osc.start(now); osc.stop(now + 0.13);
     }
 
+    playZu23Shot() {
+      if (!this.enabled || !this.ctx || !this.master) return;
+      const now = this.ctx.currentTime;
+      const duration = 0.22;
+      const buffer = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * duration), this.ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / data.length, 1.55);
+      }
+
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(520, now);
+      filter.frequency.exponentialRampToValueAtTime(140, now + duration);
+      filter.Q.value = 0.65;
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.48, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+      noise.connect(filter).connect(gain).connect(this.master);
+      noise.start(now);
+
+      const thump = this.ctx.createOscillator();
+      const thumpGain = this.ctx.createGain();
+      thump.type = 'triangle';
+      thump.frequency.setValueAtTime(115, now);
+      thump.frequency.exponentialRampToValueAtTime(36, now + 0.12);
+      thumpGain.gain.setValueAtTime(0.42, now);
+      thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      thump.connect(thumpGain).connect(this.master);
+      thump.start(now);
+      thump.stop(now + 0.15);
+    }
+
     playZRKLaunch() {
       if (!this.enabled || this.volume === 0 || this.zrkAudioFailed) return;
       const audio = this.zrkAudio.cloneNode();

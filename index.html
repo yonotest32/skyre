@@ -59,7 +59,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=20261218-1841">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=20261218-1841">
   <link rel="manifest" href="manifest.json?v=20261218-1841">
-  <link rel="stylesheet" href="css/style.css?v=20261219-0035">
+  <link rel="stylesheet" href="css/style.css?v=20261219-0038">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body class="auth-pending">
@@ -318,50 +318,52 @@
   <div id="panel-settings" class="modal-panel fullscreen-panel" hidden>
     <button id="btn-settings-back" class="menu-btn secondary screen-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="back">Назад</span></button>
     <h2><i class="fa-solid fa-gear heading-icon" aria-hidden="true"></i><span data-i18n="settingsTitle">НАСТРОЙКИ</span></h2>
-    <div id="touch-layout-setting" class="setting-row">
-      <button id="btn-touch-layout" class="menu-btn secondary" type="button">
-        <i class="fa-solid fa-arrows-up-down-left-right" aria-hidden="true"></i><span data-i18n="touchLayout">Настроить кнопки управления</span>
-      </button>
-    </div>
-    <div class="setting-row">
-      <label for="set-sens"><i class="fa-solid fa-computer-mouse label-icon" aria-hidden="true"></i><span data-i18n="sensitivity">Чувствительность мыши</span> (<span id="val-sens">1.0</span>x)</label>
-      <input id="set-sens" type="range" min="0.3" max="2.5" step="0.1" value="1.0">
-    </div>
-    <div class="setting-row">
-      <label for="set-vol"><i class="fa-solid fa-volume-high label-icon" aria-hidden="true"></i><span data-i18n="volume">Громкость звука</span> (<span id="val-vol">78</span>%)</label>
-      <input id="set-vol" type="range" min="0" max="100" step="2" value="78">
-    </div>
-    <div class="setting-row">
-      <label for="set-fov"><i class="fa-solid fa-eye label-icon" aria-hidden="true"></i><span data-i18n="fov">Угол обзора FOV</span> (<span id="val-fov">66</span>°)</label>
-      <input id="set-fov" type="range" min="55" max="85" step="1" value="66">
-    </div>
-    <div class="setting-row">
-      <label for="set-quality"><i class="fa-solid fa-gauge-high label-icon" aria-hidden="true"></i><span data-i18n="quality">Качество графики</span></label>
-      <select id="set-quality">
-        <option value="low" data-i18n="qualityLow">Низкое</option>
-        <option value="medium" data-i18n="qualityMedium">Среднее</option>
-        <option value="high" data-i18n="qualityHigh">Высокое</option>
-      </select>
-    </div>
-    <div class="setting-row">
-      <label for="set-distance"><i class="fa-solid fa-arrows-left-right-to-line label-icon" aria-hidden="true"></i><span data-i18n="drawDistance">Дальность прорисовки</span></label>
-      <select id="set-distance">
-        <option value="near" data-i18n="distanceNear">800 м</option>
-        <option value="medium" data-i18n="distanceMedium">1500 м</option>
-        <option value="far" data-i18n="distanceFar">2200 м</option>
-      </select>
-    </div>
-    <div class="setting-row">
-      <label><i class="fa-solid fa-globe label-icon" aria-hidden="true"></i><span data-i18n="language">Язык</span></label>
-      <div class="language-switch" role="group" aria-label="Language">
-        <button class="language-option" type="button" data-language="ua" aria-pressed="false"><img src="https://flagcdn.com/w40/ua.png" alt="" aria-hidden="true"> UA</button>
-        <button class="language-option" type="button" data-language="ru" aria-pressed="false"><img src="https://flagcdn.com/w40/ru.png" alt="" aria-hidden="true"> RU</button>
-        <button class="language-option" type="button" data-language="en" aria-pressed="false"><img src="https://flagcdn.com/w40/gb.png" alt="" aria-hidden="true"> ENG</button>
+    <div class="settings-grid">
+      <div id="touch-layout-setting" class="setting-row">
+        <button id="btn-touch-layout" class="menu-btn secondary" type="button">
+          <i class="fa-solid fa-arrows-up-down-left-right" aria-hidden="true"></i><span data-i18n="touchLayout">Настроить кнопки управления</span>
+        </button>
       </div>
-    </div>
-    <div class="setting-row">
-      <label for="set-invert"><i class="fa-solid fa-arrows-up-down label-icon" aria-hidden="true"></i><span data-i18n="invertY">Инверсия оси Y</span></label>
-      <input id="set-invert" type="checkbox">
+      <div class="setting-row">
+        <label for="set-sens"><i class="fa-solid fa-computer-mouse label-icon" aria-hidden="true"></i><span data-i18n="sensitivity">Чувствительность мыши</span> (<span id="val-sens">1.0</span>x)</label>
+        <input id="set-sens" type="range" min="0.3" max="2.5" step="0.1" value="1.0">
+      </div>
+      <div class="setting-row">
+        <label for="set-vol"><i class="fa-solid fa-volume-high label-icon" aria-hidden="true"></i><span data-i18n="volume">Громкость звука</span> (<span id="val-vol">78</span>%)</label>
+        <input id="set-vol" type="range" min="0" max="100" step="2" value="78">
+      </div>
+      <div class="setting-row">
+        <label for="set-fov"><i class="fa-solid fa-eye label-icon" aria-hidden="true"></i><span data-i18n="fov">Угол обзора FOV</span> (<span id="val-fov">66</span>°)</label>
+        <input id="set-fov" type="range" min="55" max="85" step="1" value="66">
+      </div>
+      <div class="setting-row">
+        <label for="set-quality"><i class="fa-solid fa-gauge-high label-icon" aria-hidden="true"></i><span data-i18n="quality">Качество графики</span></label>
+        <select id="set-quality">
+          <option value="low" data-i18n="qualityLow">Низкое</option>
+          <option value="medium" data-i18n="qualityMedium">Среднее</option>
+          <option value="high" data-i18n="qualityHigh">Высокое</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label for="set-distance"><i class="fa-solid fa-arrows-left-right-to-line label-icon" aria-hidden="true"></i><span data-i18n="drawDistance">Дальность прорисовки</span></label>
+        <select id="set-distance">
+          <option value="near" data-i18n="distanceNear">800 м</option>
+          <option value="medium" data-i18n="distanceMedium">1500 м</option>
+          <option value="far" data-i18n="distanceFar">2200 м</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label><i class="fa-solid fa-globe label-icon" aria-hidden="true"></i><span data-i18n="language">Язык</span></label>
+        <div class="language-switch" role="group" aria-label="Language">
+          <button class="language-option" type="button" data-language="ua" aria-pressed="false"><img src="https://flagcdn.com/w40/ua.png" alt="" aria-hidden="true"> UA</button>
+          <button class="language-option" type="button" data-language="ru" aria-pressed="false"><img src="https://flagcdn.com/w40/ru.png" alt="" aria-hidden="true"> RU</button>
+          <button class="language-option" type="button" data-language="en" aria-pressed="false"><img src="https://flagcdn.com/w40/gb.png" alt="" aria-hidden="true"> ENG</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label for="set-invert"><i class="fa-solid fa-arrows-up-down label-icon" aria-hidden="true"></i><span data-i18n="invertY">Инверсия оси Y</span></label>
+        <input id="set-invert" type="checkbox">
+      </div>
     </div>
   </div>
 
@@ -624,7 +626,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="js/firebase-config.js?v=20261218-1841"></script>
-<script src="js/config.js?v=20261219-0034"></script>
+<script src="js/config.js?v=20261219-0308"></script>
 <script src="js/armament.js?v=20261218-2145"></script>
 <script src="js/quests.js?v=20261218-2210"></script>
 <script src="js/shop.js?v=20261218-1937"></script>
@@ -633,14 +635,15 @@
 <script src="js/world.js?v=20261219-0025"></script>
 <script src="js/daynight.js?v=20261218-2010"></script>
 <script src="js/machinegun-model.js?v=20261218-1841"></script>
+<script src="js/machinegun2-model.js?v=20261219-0314"></script>
 <script src="js/zrk-launcher-model.js?v=20261218-1841"></script>
 <script src="js/strela10-model.js?v=20261218-2325"></script>
 <script src="js/pickup-model1.js?v=20261219-0025"></script>
 <script src="js/pickup-model2.js?v=20261219-0025"></script>
 <script src="js/pickup-model3.js?v=20261219-0025"></script>
 <script src="js/entities.js?v=20261219-0025"></script>
-<script src="js/hud.js?v=20261219-0035"></script>
-<script src="js/main.js?v=20261219-0036"></script>
+<script src="js/hud.js?v=20261219-0320"></script>
+<script src="js/main.js?v=20261219-0320"></script>
 <script src="js/auth.js?v=20261218-2145"></script>
 </body>
 </html>
