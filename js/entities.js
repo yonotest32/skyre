@@ -468,7 +468,9 @@ window.PVO = window.PVO || {};
                 textures,
                 addBox
               })
-              : PVO.createMachineGunModel({
+              : weaponId === 'browning'
+                ? PVO.createBrowningM2Model({ pickupGroup: pickupModel.group })
+                : PVO.createMachineGunModel({
                 pickupGroup: pickupModel.group,
                 materials: pickupModel.materials,
                 textures,
@@ -489,6 +491,7 @@ window.PVO = window.PVO || {};
       PVO.activeVehicleId = vehicleId;
       PVO.activeWeaponId = weaponId;
       PVO.activeWeaponModel = weaponModel;
+      PVO.activeBrowning = weaponId === 'browning' ? weaponModel : null;
       PVO.activeZRKLauncher = vehicleId === 'strela10' || weaponId === 'zrk2m' ? weaponModel : null;
       PVO.turretBase = weaponModel.turretBase;
       PVO.turretYaw = weaponModel.turretYaw;
@@ -548,7 +551,9 @@ window.PVO = window.PVO || {};
             textures,
             addBox
           })
-          : PVO.createMachineGunModel({
+          : weaponId === 'browning'
+            ? PVO.createBrowningM2Model({ pickupGroup: pickupModel.group })
+            : PVO.createMachineGunModel({
               pickupGroup: pickupModel.group,
               materials: pickupModel.materials,
               textures,

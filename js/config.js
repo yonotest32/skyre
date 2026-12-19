@@ -105,6 +105,8 @@ window.PVO = window.PVO || {};
       weaponMachinegunDescription: 'Надёжное штатное вооружение для точной очереди по воздушным целям.',
       weaponMachinegun2Name: 'ЗУ-23-2',
       weaponMachinegun2Description: 'Спаренная 23-мм установка: два одновременных выстрела и лента на 200 патронов. Устанавливается на любой пикап.',
+      weaponBrowningName: 'Browning M2HB',
+      weaponBrowningDescription: 'Крупнокалиберный пулемёт с механическим прицелом, трассерами и мощной отдачей. Устанавливается на любой пикап.',
       weaponZrkName: 'ЗРК-2М',
       weaponZrkDescription: 'Компактная игровая ракетная установка без радара. Две ракеты запускаются по одной; цель нужно захватить в квадратном прицеле.',
       weaponStrelaBuiltInName: 'Встроенный ЗРК Стрела-10',
@@ -372,6 +374,8 @@ window.PVO = window.PVO || {};
       weaponMachinegunDescription: 'Надійне штатне озброєння для точних черг по повітряних цілях.',
       weaponMachinegun2Name: 'ЗУ-23-2',
       weaponMachinegun2Description: 'Спарена 23-мм установка: два одночасні постріли та стрічка на 200 набоїв. Встановлюється на будь-який пікап.',
+      weaponBrowningName: 'Browning M2HB',
+      weaponBrowningDescription: 'Великокаліберний кулемет із механічним прицілом, трасерами та потужною віддачею. Встановлюється на будь-який пікап.',
       weaponZrkName: 'ЗРК-2М',
       weaponZrkDescription: 'Компактна ігрова ракетна установка без радара. Дві ракети запускаються по одній; ціль потрібно захопити у квадратному прицілі.',
       weaponStrelaBuiltInName: 'Вбудований ЗРК Стріла-10',
@@ -640,6 +644,8 @@ window.PVO = window.PVO || {};
       weaponMachinegunDescription: 'Standard weapon for controlled bursts against airborne targets.',
       weaponMachinegun2Name: 'ZU-23-2',
       weaponMachinegun2Description: 'Twin 23 mm mount with simultaneous shots and a 200-round belt. Fits any pickup.',
+      weaponBrowningName: 'Browning M2HB',
+      weaponBrowningDescription: 'A heavy machine gun with an aiming sight, tracers, and strong recoil. Fits any pickup.',
       weaponZrkName: 'ZRK-2M',
       weaponZrkDescription: 'Compact arcade launcher without radar. Two rockets fire one at a time after a target locks inside the square sight.',
       weaponStrelaBuiltInName: 'Built-in Strela-10 SAM',
@@ -951,6 +957,7 @@ window.PVO = window.PVO || {};
   PVO.ZRK_MAX_LOCK_RANGE = 450;
   PVO.STRELA10_MAX_LOCK_RANGE = 550;
   PVO.ZRK_HIT_CHANCE = 0.82;
+  PVO.BROWNING_M2_PRICE = 3500;
   PVO.ZRK_WEAPON_PRICE = 5000;
   PVO.ZU23_WEAPON_PRICE = 15000;
 

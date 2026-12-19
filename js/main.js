@@ -428,6 +428,7 @@
   const impactSites = [];
   const droneAttackTarget = new THREE.Vector3();
   const EXPLOSION_SIZE_MULTIPLIER = 3.5;
+  let applyingSharedExplosion = false;
   const zrkCameraOrigin = new THREE.Vector3();
   const pickupFireLocalPos = new THREE.Vector3();
   let pickupFireRemaining = 0;
@@ -946,6 +947,14 @@
   }
 
   function spawnExplosion(pos, isMidAir = false) {
+    if (!applyingSharedExplosion && PVO.multiplayer && PVO.multiplayer.connected) {
+      PVO.multiplayer.publishEvent('explosion', {
+        x: pos.x,
+        y: pos.y,
+        z: pos.z,
+        midAir: isMidAir
+      });
+    }
     const durationScale = 1.28;
     const spawnExplosionParticle = (particlePos, velocity, color, size, life, gravity, isSmoke, opacity, options) => {
       velocity.multiplyScalar(0.84);
@@ -1181,6 +1190,15 @@
     }
   }
 
+  PVO.playSharedExplosion = function (data) {
+    applyingSharedExplosion = true;
+    try {
+      spawnExplosion(new THREE.Vector3(data.x, data.y, data.z), data.midAir);
+    } finally {
+      applyingSharedExplosion = false;
+    }
+  };
+
   function spawnDroneDebris(pos, droneVelocity) {
     for (let i = 0; i < 7; i++) {
       const mesh = new THREE.Mesh(debrisGeo, debrisMaterials[Math.floor(Math.random() * debrisMaterials.length)]);
@@ -1345,6 +1363,7 @@
       Array.isArray(PVO.muzzleLocalPositions) ? PVO.muzzleLocalPositions.length : 0
     );
     const dualBarrel = PVO.activeWeaponId === 'machinegun2';
+    const browning = PVO.activeWeaponId === 'browning';
     const roundsPerShot = 1;
     if (barrelCount < (dualBarrel ? 2 : 1)) {
       state.firing = false;
@@ -1376,7 +1395,7 @@
     state.barrelIdx = (barrelIndices[0] + 1) % barrelCount;
 
     const heatStep = PVO.profile.owned.coolingPro ? 1.1 : PVO.profile.owned.cooling ? 1.5 : 2.35;
-    const heatMultiplier = dualBarrel ? 1.12 * 1.5 * 1.3 * 5 : 1;
+    const heatMultiplier = dualBarrel ? 1.12 * 1.5 * 1.3 * 5 * 0.49 : 1;
     state.heat = Math.min(100, state.heat + heatStep * roundsPerShot * heatMultiplier);
     if (state.heat >= 100) {
       state.overheated = true;
@@ -1409,6 +1428,8 @@
 
       if (dualBarrel) {
         PVO.activeWeaponModel.triggerShot(idx);
+      } else if (browning) {
+        PVO.activeWeaponModel.triggerShot();
       } else {
         PVO.barrelAssemblies[idx].recoil = 0.14;
         const flash = PVO.muzzleFlashMeshes[idx];
@@ -1419,8 +1440,10 @@
         spawnCasing(idx);
       }
 
-      const startPos = PVO.muzzleLocalPositions[idx].clone();
-      PVO.gunGroup.localToWorld(startPos);
+      const startPos = browning
+        ? PVO.activeWeaponModel.getMuzzleWorldPositionAndDir().pos
+        : PVO.muzzleLocalPositions[idx].clone();
+      if (!browning) PVO.gunGroup.localToWorld(startPos);
       const aimPoint = new THREE.Vector3(0, 0.20, -240);
       PVO.turretPitch.localToWorld(aimPoint);
       const dir = aimPoint.sub(startPos).normalize();
@@ -1429,6 +1452,19 @@
       dir.z += (Math.random() - 0.5) * spread;
       dir.normalize();
 
+      if (PVO.multiplayer && PVO.multiplayer.connected) {
+        PVO.multiplayer.reportShot({
+          kind: 'bullet',
+          x: startPos.x,
+          y: startPos.y,
+          z: startPos.z,
+          dx: dir.x,
+          dy: dir.y,
+          dz: dir.z,
+          tracer: isTracer,
+          ammoType: state.ammoType
+        });
+      }
       const mesh = new THREE.Mesh(isTracer ? tracerGeo : bulletGeo, isTracer ? tracerMaterial : bulletMat);
       mesh.position.copy(startPos);
       mesh.lookAt(startPos.clone().add(dir));
@@ -1439,12 +1475,17 @@
         prevPos: startPos.clone(),
         vel: dir.multiplyScalar(430),
         life: 2.6,
-        isTracer
+        isTracer,
+        ammoType: state.ammoType,
+        kind: 'bullet'
       });
     }
     if (dualBarrel) {
       sound.playZu23Shot();
       state.shake = Math.min(0.18, state.shake + 0.045);
+    } else if (browning) {
+      sound.playBrowningShot();
+      state.shake = Math.min(0.14, state.shake + 0.03);
     } else {
       PVO.muzzleLight.intensity = 7.5;
       sound.playShot(barrelIndices[0]);
@@ -1454,6 +1495,31 @@
       scheduleAmmoEmptyEnd();
     }
   }
+
+  PVO.applySharedShot = function (data) {
+    const position = new THREE.Vector3(data.x, data.y, data.z);
+    const direction = new THREE.Vector3(data.dx, data.dy, data.dz).normalize();
+    const isMissile = data.kind === 'missile';
+    const speed = isMissile ? 220 : 430;
+    const material = data.tracer
+      ? new THREE.MeshBasicMaterial({ color: isMissile ? 0xff9a32 : 0xff5a22 })
+      : bulletMat;
+    const mesh = new THREE.Mesh(isMissile ? tracerGeo : bulletGeo, material);
+    mesh.position.copy(position);
+    mesh.lookAt(position.clone().add(direction));
+    scene.add(mesh);
+    bullets.push({
+      mesh,
+      pos: position,
+      prevPos: position.clone(),
+      vel: direction.multiplyScalar(speed),
+      life: isMissile ? 10 : 2.6,
+      isTracer: data.tracer,
+      ammoType: data.ammoType,
+      kind: data.kind,
+      targetId: isMissile && data.hit ? data.targetId : null
+    });
+  };
 
   function startReload() {
     if (PVO.isZRKSelected()) {
@@ -1580,6 +1646,14 @@
 
   function registerDroneKill(drone) {
     state.kills++;
+    if (PVO.multiplayer && PVO.multiplayer.connected) {
+      PVO.multiplayer.publishEvent('kill', {
+        droneId: drone.id,
+        x: drone.pos.x,
+        y: drone.pos.y,
+        z: drone.pos.z
+      });
+    }
     PVO.ui.triggerHitmarker(true);
     sound.playHit(true);
     const isAttackingTarget = drone.mode === 'attack';
@@ -1835,6 +1909,102 @@
       });
     }
   }
+
+  PVO.getMultiplayerGameState = function () {
+    return {
+      missionStarted: state.missionStarted,
+      wave: state.wave,
+      kills: state.kills,
+      earnings: state.shiftEarnings,
+      missed: state.missed,
+      health: state.health,
+      dronesToSpawn: state.dronesToSpawn,
+      drones: drones.filter(drone => drone.alive).map(drone => ({
+        id: drone.id,
+        x: drone.pos.x,
+        y: drone.pos.y,
+        z: drone.pos.z,
+        vx: drone.vel.x,
+        vy: drone.vel.y,
+        vz: drone.vel.z,
+        hp: drone.hp,
+        maxHp: drone.maxHp,
+        rotationX: drone.mesh.rotation.x,
+        rotationY: drone.mesh.rotation.y,
+        rotationZ: drone.mesh.rotation.z,
+        spinRate: drone.spinRate,
+        speed: drone.speed,
+        phase: drone.phase,
+        dying: drone.dying,
+        burning: drone.burning,
+        mode: drone.mode
+      }))
+    };
+  };
+
+  PVO.applyMultiplayerGameState = function (gameState) {
+    if (!gameState || !PVO.multiplayer || PVO.multiplayer.isAuthority) return;
+    state.wave = gameState.wave;
+    state.kills = gameState.kills;
+    state.shiftEarnings = gameState.earnings;
+    state.missed = gameState.missed;
+    state.health = gameState.health;
+    state.dronesToSpawn = gameState.dronesToSpawn;
+
+    const activeIds = new Set(gameState.drones.map(drone => drone.id));
+    for (let i = drones.length - 1; i >= 0; i--) {
+      if (!activeIds.has(drones[i].id)) {
+        scene.remove(drones[i].mesh);
+        drones.splice(i, 1);
+      }
+    }
+
+    for (const data of gameState.drones) {
+      let drone = drones.find(candidate => candidate.id === data.id);
+      if (!drone) {
+        const mesh = PVO.createGeran2Mesh();
+        mesh.userData.multiplayerDroneId = data.id;
+        const pos = new THREE.Vector3(data.x, data.y, data.z);
+        const vel = new THREE.Vector3(data.vx, data.vy, data.vz);
+        drone = {
+          id: data.id,
+          mesh,
+          pos,
+          prevPos: pos.clone(),
+          vel,
+          baseDir: vel.clone().normalize(),
+          speed: data.speed,
+          hp: data.hp,
+          maxHp: data.maxHp,
+          mode: data.mode,
+          phase: data.phase,
+          alive: true,
+          dying: data.dying,
+          burning: data.burning,
+          hitsTaken: Math.max(0, data.maxHp - data.hp),
+          spinRate: data.spinRate,
+          smokeTimer: 0,
+          age: 0
+        };
+        drones.push(drone);
+        scene.add(mesh);
+      }
+      drone.prevPos.copy(drone.pos);
+      drone.pos.set(data.x, data.y, data.z);
+      drone.vel.set(data.vx, data.vy, data.vz);
+      drone.hp = data.hp;
+      drone.maxHp = data.maxHp;
+      drone.speed = data.speed;
+      drone.mode = data.mode;
+      drone.phase = data.phase;
+      drone.dying = data.dying;
+      drone.burning = data.burning;
+      drone.spinRate = data.spinRate;
+      drone.alive = true;
+      drone.mesh.position.copy(drone.pos);
+      drone.mesh.rotation.set(data.rotationX, data.rotationY, data.rotationZ);
+    }
+  };
 
   function getDistanceToTurret() {
     if (state.onTurret || state.drivingPickup) return 0;
@@ -2679,6 +2849,21 @@
         missile.arcadeOutcome = outcome;
         missile.arcadeTarget = target;
         missile.impactResolved = false;
+        if (PVO.multiplayer && PVO.multiplayer.connected) {
+          PVO.multiplayer.reportShot({
+            kind: 'missile',
+            x: missile.pos.x,
+            y: missile.pos.y,
+            z: missile.pos.z,
+            dx: missile.dir.x,
+            dy: missile.dir.y,
+            dz: missile.dir.z,
+            tracer: true,
+            ammoType: 'zrk',
+            hit: outcome === 'hit',
+            targetId: target.id
+          });
+        }
       },
       onFire: () => PVO.activeVehicleId === 'strela10'
         ? sound.playStrelaLaunch()
@@ -2854,16 +3039,16 @@
       camera.rotation.x = state.pitch;
     }
 
-    const hasZu23Effects = PVO.activeWeaponId === 'machinegun2' &&
+    const hasCustomWeaponEffects = ['machinegun2', 'browning'].includes(PVO.activeWeaponId) &&
       PVO.activeWeaponModel && typeof PVO.activeWeaponModel.updateEffects === 'function';
-    if (hasZu23Effects) {
+    if (hasCustomWeaponEffects) {
       PVO.activeWeaponModel.updateEffects(dt);
     } else {
       PVO.muzzleLight.intensity = Math.max(0, PVO.muzzleLight.intensity - dt * 75);
     }
     for (let i = 0; i < PVO.barrelAssemblies.length; i++) {
       const ba = PVO.barrelAssemblies[i];
-      if (!hasZu23Effects) {
+      if (!hasCustomWeaponEffects) {
         ba.recoil = THREE.MathUtils.lerp(ba.recoil, 0, dt * 22);
         ba.group.position.z = ba.recoil;
       }
@@ -2896,8 +3081,10 @@
           groundHeightAt: terrainGroundHeightAt
         });
         updateZRKTargeting(dt);
-        updateZRKMissileImpacts();
-        if (zrkMission.ammoOut && PVO.activeZRKLauncher.getActiveMissiles().length === 0) {
+        const combatAuthority = !PVO.multiplayer || !PVO.multiplayer.connected ||
+          PVO.multiplayer.isAuthority;
+        if (combatAuthority) updateZRKMissileImpacts();
+        if (combatAuthority && zrkMission.ammoOut && PVO.activeZRKLauncher.getActiveMissiles().length === 0) {
           PVO.endMission('ammo-empty');
           return;
         }
@@ -2928,13 +3115,15 @@
         state.fireTimer = PVO.profile.owned.rapidFeed ? 0.075 : 0.092;
       }
 
-      if (state.dronesToSpawn > 0) {
+      const combatAuthority = !PVO.multiplayer || !PVO.multiplayer.connected ||
+        PVO.multiplayer.isAuthority;
+      if (combatAuthority && state.dronesToSpawn > 0) {
         state.spawnTimer -= dt;
         if (state.spawnTimer <= 0) {
           spawnDroneGroup();
           state.spawnTimer = Math.max(2.2, 5.2 - state.wave * 0.25) + Math.random() * 2.2;
         }
-      } else if (drones.filter(d => d.alive).length === 0) {
+      } else if (combatAuthority && drones.filter(d => d.alive).length === 0) {
         state.waveCooldown += dt;
         if (state.waveCooldown > 3.2) {
           state.waveCooldown = 0;
@@ -2942,7 +3131,7 @@
         }
       }
 
-      for (let i = drones.length - 1; i >= 0; i--) {
+      if (combatAuthority) for (let i = drones.length - 1; i >= 0; i--) {
         const d = drones[i];
         if (!d.alive) {
           scene.remove(d.mesh);
@@ -3045,6 +3234,14 @@
         }
       }
 
+      if (!combatAuthority) {
+        for (const drone of drones) {
+          if (drone.alive && drone.mesh.userData.prop) {
+            drone.mesh.userData.prop.rotation.z += dt * 45;
+          }
+        }
+      }
+
       for (const site of impactSites) {
         site.smokeRemaining = Math.max(0, site.smokeRemaining - dt);
         site.smokeTimer -= dt;
@@ -3141,7 +3338,14 @@
       for (let i = bullets.length - 1; i >= 0; i--) {
         const b = bullets[i];
         b.prevPos.copy(b.pos);
-        b.vel.y -= 13.5 * dt;
+        if (b.kind === 'missile' && b.targetId) {
+          const target = drones.find(drone => drone.id === b.targetId && drone.alive && !drone.dying);
+          if (target) {
+            const desiredVelocity = target.pos.clone().sub(b.pos).normalize().multiplyScalar(220);
+            b.vel.lerp(desiredVelocity, Math.min(1, dt * 2.8));
+          }
+        }
+        b.vel.y -= b.kind === 'missile' ? 1.5 * dt : 13.5 * dt;
         b.vel.multiplyScalar(1 - 0.04 * dt);
         b.pos.addScaledVector(b.vel, dt);
         b.life -= dt;
@@ -3150,14 +3354,16 @@
         b.mesh.lookAt(b.pos.clone().add(b.vel));
 
         let hit = false;
-        for (const d of drones) {
+        if (combatAuthority) for (const d of drones) {
           if (!d.alive) continue;
           if (segmentHitsSphere(b.prevPos, b.pos, d.pos, 3.3, bulletImpact)) {
             hit = true;
             d.hitsTaken++;
-            const isLuckyHit = state.ammoType === '12-7x108' && d.hitsTaken <= 2 &&
+            const hitAmmoType = b.ammoType || state.ammoType;
+            const isLuckyHit = hitAmmoType === '12-7x108' && d.hitsTaken <= 2 &&
               Math.random() < CRITICAL_12_7_HIT_CHANCE;
-            if (isLuckyHit) d.hp = d.hitsTaken === 1 ? 1 : 0;
+            if (b.kind === 'missile') d.hp = 0;
+            else if (isLuckyHit) d.hp = d.hitsTaken === 1 ? 1 : 0;
             else d.hp--;
             if (d.hp > 0 && !d.burning && Math.random() < DRONE_IGNITION_CHANCE) {
               d.burning = true;
@@ -3172,7 +3378,7 @@
 
             if (d.hp <= 0 && !d.dying) {
               registerDroneKill(d);
-              if (Math.random() >= 0.65) {
+              if (b.kind === 'missile' || Math.random() >= 0.65) {
                 spawnExplosion(d.pos, true);
                 spawnDroneDebris(d.pos, d.vel);
                 d.alive = false;

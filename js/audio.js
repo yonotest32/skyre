@@ -199,6 +199,43 @@ window.PVO = window.PVO || {};
       osc.start(now); osc.stop(now + 0.13);
     }
 
+    playBrowningShot() {
+      if (!this.enabled || this.volume === 0) return;
+      const now = this.ctx.currentTime;
+      const bufferSize = Math.floor(this.ctx.sampleRate * 0.13);
+      const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        samples[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.24));
+      }
+
+      const noise = this.ctx.createBufferSource();
+      noise.buffer = buffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(1650, now);
+      filter.frequency.exponentialRampToValueAtTime(200, now + 0.12);
+      const noiseGain = this.ctx.createGain();
+      noiseGain.gain.setValueAtTime(0.30, now);
+      noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+      noise.connect(filter);
+      filter.connect(noiseGain);
+      noiseGain.connect(this.master);
+      noise.start(now);
+
+      const oscillator = this.ctx.createOscillator();
+      oscillator.type = 'triangle';
+      oscillator.frequency.setValueAtTime(118, now);
+      oscillator.frequency.exponentialRampToValueAtTime(32, now + 0.10);
+      const oscillatorGain = this.ctx.createGain();
+      oscillatorGain.gain.setValueAtTime(0.38, now);
+      oscillatorGain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      oscillator.connect(oscillatorGain);
+      oscillatorGain.connect(this.master);
+      oscillator.start(now);
+      oscillator.stop(now + 0.11);
+    }
+
     playZu23Shot() {
       if (!this.enabled || !this.ctx || !this.master) return;
       const now = this.ctx.currentTime;
@@ -332,6 +369,25 @@ window.PVO = window.PVO || {};
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
       osc.connect(g); g.connect(this.master);
       osc.start(now); osc.stop(now + 0.08);
+    }
+
+    playVipPurchase() {
+      if (!this.enabled || this.volume === 0 || !this.ctx || !this.master) return;
+      const now = this.ctx.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((frequency, index) => {
+        const start = now + index * 0.11;
+        const oscillator = this.ctx.createOscillator();
+        oscillator.type = 'sine';
+        oscillator.frequency.setValueAtTime(frequency, start);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(0.24, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.42);
+        oscillator.connect(gain);
+        gain.connect(this.master);
+        oscillator.start(start);
+        oscillator.stop(start + 0.43);
+      });
     }
 
     playExplosion(distance) {

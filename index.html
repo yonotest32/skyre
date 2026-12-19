@@ -8,7 +8,7 @@
   <meta http-equiv="Expires" content="0">
   <title>Sky Keeper — симулятор ПВО</title>
   
-  <meta name="app-build" content="20261218-2225">
+  <meta name="app-build" content="20261219-1706">
   <meta name="application-name" content="Sky Keeper">
   <meta name="theme-color" content="#0b1710">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -59,7 +59,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=20261218-1841">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=20261218-1841">
   <link rel="manifest" href="manifest.json?v=20261218-1841">
-  <link rel="stylesheet" href="css/style.css?v=20261219-1412">
+  <link rel="stylesheet" href="css/style.css?v=20261219-1952">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body class="auth-pending">
@@ -287,8 +287,90 @@
       <canvas id="menu-pickup-canvas" aria-label="Техника на платформе"></canvas>
       <div class="menu-showcase-corners" aria-hidden="true"></div>
     </section>
-    <div id="menu-build-version">beta 1.1</div>
+    <div id="menu-build-version">beta 1.02</div>
   </div>
+
+  <section id="multiplayer-panel" class="multiplayer-panel" role="dialog" aria-modal="true" aria-labelledby="multiplayer-title" hidden>
+    <div class="multiplayer-lobby">
+      <header class="multiplayer-lobby-header">
+        <div class="multiplayer-brand-lockup">
+          <div class="multiplayer-logo-frame">
+            <img src="icon-192.png" alt="" class="multiplayer-logo">
+          </div>
+          <div>
+            <span class="multiplayer-eyebrow">SKY KEEPER / CO-OP</span>
+            <h2 id="multiplayer-title">Совместная операция</h2>
+            <p>Два расчёта. Одно поле боя.</p>
+          </div>
+        </div>
+        <button id="multiplayer-close" class="multiplayer-close" type="button" aria-label="Закрыть лобби">×</button>
+      </header>
+
+      <div class="multiplayer-briefing">
+        <span class="multiplayer-live-dot" aria-hidden="true"></span>
+        <div>
+          <strong>Общая оборона</strong>
+          <p>Ведущий управляет волнами целей. Оба игрока видят технику, стрельбу, взрывы и результаты попаданий.</p>
+        </div>
+        <span class="multiplayer-capacity">2 ИГРОКА</span>
+      </div>
+
+      <div class="multiplayer-team" aria-label="Состав команды">
+        <article id="multiplayer-self-card" class="multiplayer-player-card is-local">
+          <div class="multiplayer-player-top">
+            <span class="multiplayer-player-index">01</span>
+            <span id="multiplayer-self-role" class="multiplayer-player-role">ВАШ РАСЧЁТ</span>
+          </div>
+          <h3 id="multiplayer-self-name">Вы</h3>
+          <p id="multiplayer-self-status">Создайте комнату или введите код</p>
+          <span class="multiplayer-player-indicator" aria-hidden="true"></span>
+        </article>
+        <div class="multiplayer-team-link" aria-hidden="true"><span>LINK</span><i class="fa-solid fa-link"></i></div>
+        <article id="multiplayer-partner-card" class="multiplayer-player-card">
+          <div class="multiplayer-player-top">
+            <span class="multiplayer-player-index">02</span>
+            <span class="multiplayer-player-role">НАПАРНИК</span>
+          </div>
+          <h3 id="multiplayer-partner-name">Ожидаем игрока</h3>
+          <p id="multiplayer-partner-status">Поделитесь кодом комнаты</p>
+          <span class="multiplayer-player-indicator" aria-hidden="true"></span>
+        </article>
+      </div>
+
+      <div class="multiplayer-room-controls">
+        <div class="multiplayer-section-heading">
+          <div>
+            <span class="multiplayer-eyebrow">ПОДКЛЮЧЕНИЕ</span>
+            <strong>Создайте комнату или присоединитесь</strong>
+          </div>
+          <span id="multiplayer-room-label" class="multiplayer-room-code" hidden></span>
+        </div>
+        <div class="multiplayer-join-row">
+          <button id="multiplayer-create" class="menu-btn primary" type="button">
+            <i class="fa-solid fa-plus" aria-hidden="true"></i><span>Создать комнату</span>
+          </button>
+          <label class="multiplayer-code-input">
+            <span class="sr-only">Код комнаты</span>
+            <i class="fa-solid fa-key" aria-hidden="true"></i>
+            <input id="multiplayer-room" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="КОД КОМНАТЫ">
+          </label>
+          <button id="multiplayer-join" class="menu-btn secondary" type="button">Войти</button>
+          <button id="multiplayer-copy-invite" class="menu-btn secondary multiplayer-copy-invite" type="button" hidden>
+            <i class="fa-solid fa-link" aria-hidden="true"></i><span>Скопировать приглашение</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="multiplayer-ready-row">
+        <p id="multiplayer-status" class="multiplayer-status" role="status" aria-live="polite">Комната не создана.</p>
+        <button id="multiplayer-ready" class="menu-btn primary multiplayer-ready" type="button" hidden>
+          <i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span>Готов к совместному запуску</span>
+        </button>
+        <button id="multiplayer-leave" class="multiplayer-leave" type="button" hidden>Отключиться</button>
+      </div>
+      <p class="multiplayer-footnote">Игровые цели и попадания синхронизируются через ведущего комнаты. Нажмите «Продолжить смену» после общего старта.</p>
+    </div>
+  </section>
 
   <div id="panel-difficulty" class="modal-panel fullscreen-panel difficulty-panel" hidden>
     <button id="btn-difficulty-back" class="menu-btn secondary screen-back"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i><span data-i18n="back">Назад</span></button>
@@ -629,24 +711,26 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="js/firebase-config.js?v=20261218-1841"></script>
-<script src="js/config.js?v=20261219-1640"></script>
-<script src="js/armament.js?v=20261218-2145"></script>
+<script src="js/config.js?v=20261219-browning"></script>
+<script src="js/armament.js?v=20261219-browning"></script>
 <script src="js/quests.js?v=20261218-2210"></script>
 <script src="js/shop.js?v=20261219-1646"></script>
 <script src="js/textures.js?v=20261218-1841"></script>
-<script src="js/audio.js?v=20261219-1412"></script>
+<script src="js/audio.js?v=20261219-browning"></script>
 <script src="js/world.js?v=20261219-1412"></script>
 <script src="js/daynight.js?v=20261218-2010"></script>
 <script src="js/machinegun-model.js?v=20261218-1841"></script>
 <script src="js/machinegun2-model.js?v=20261219-0314"></script>
+<script src="js/browning-model.js?v=20261219-browning"></script>
 <script src="js/zrk-launcher-model.js?v=20261218-1841"></script>
 <script src="js/strela10-model.js?v=20261218-2325"></script>
 <script src="js/pickup-model1.js?v=20261219-0025"></script>
 <script src="js/pickup-model2.js?v=20261219-0025"></script>
 <script src="js/pickup-model3.js?v=20261219-0025"></script>
-<script src="js/entities.js?v=20261219-0025"></script>
+<script src="js/entities.js?v=20261219-browning"></script>
 <script src="js/hud.js?v=20261219-1420"></script>
-<script src="js/main.js?v=20261219-1422"></script>
-<script src="js/auth.js?v=20261218-2145"></script>
+<script src="js/main.js?v=20261219-browning"></script>
+<script src="js/auth.js?v=20261219-1657"></script>
+<script src="js/multiplayer.js?v=20261219-1952"></script>
 </body>
 </html>

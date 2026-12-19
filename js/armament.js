@@ -6,6 +6,7 @@ window.PVO = window.PVO || {};
   const weapons = [
     { id: 'machinegun', nameKey: 'weaponMachinegunName', descriptionKey: 'weaponMachinegunDescription', price: 0 },
     { id: 'machinegun2', nameKey: 'weaponMachinegun2Name', descriptionKey: 'weaponMachinegun2Description', price: PVO.ZU23_WEAPON_PRICE },
+    { id: 'browning', nameKey: 'weaponBrowningName', descriptionKey: 'weaponBrowningDescription', price: PVO.BROWNING_M2_PRICE },
     { id: 'zrk2m', nameKey: 'weaponZrkName', descriptionKey: 'weaponZrkDescription', price: PVO.ZRK_WEAPON_PRICE }
   ];
 

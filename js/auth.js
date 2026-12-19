@@ -193,6 +193,7 @@ window.PVO = window.PVO || {};
       showVipNotice(translate('vipPopupBlocked'));
       return;
     }
+    PVO.sound.init();
     awaitingVipPayment = true;
     paymentOverlay.hidden = false;
     scheduleVipStatusPoll();
@@ -293,6 +294,7 @@ window.PVO = window.PVO || {};
       closePaymentOverlay();
       if (hadVipSnapshot || paymentWasPending) {
         showVipNotice(translate('vipActivated'));
+        PVO.sound.playVipPurchase();
       }
     };
     vipStatusRef = vipRef;
