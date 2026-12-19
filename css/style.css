@@ -1623,12 +1623,11 @@ html.touch-device .controls-touch { display: grid; }
   .touch-interact[hidden] { display: none !important; }
   .touch-drive {
     left: clamp(8px, calc(50% - 162px), 320px);
-    width: 84px; height: 42px; display: flex; flex-direction: row; gap: 5px;
-    border-radius: 8px; font-size: 14px;
+    width: 52px; height: 52px; display: grid; place-items: center;
+    padding: 0; border-radius: 50%; font-size: 20px;
     border-color: rgba(108, 157, 111, .6);
     background: linear-gradient(145deg, rgba(47, 66, 49, .96), rgba(22, 32, 24, .96));
   }
-  .touch-drive span { font-size: 8px; font-weight: 700; letter-spacing: .04em; }
   .touch-drive.is-exit {
     border-color: rgba(196, 69, 61, .72); color: #f0c4bd;
     background: linear-gradient(145deg, rgba(92, 48, 43, .96), rgba(43, 26, 24, .96));
@@ -1685,6 +1684,7 @@ html.touch-device .controls-touch { display: grid; }
   }
   .touch-brake { right: 72px; border-color: rgba(196, 93, 79, .68); }
   .touch-accelerate { right: max(8px, env(safe-area-inset-right, 0px)); border-color: rgba(108, 157, 111, .7); }
+  .touch-brake span { font-size: 7px; }
   .touch-pedal.is-pressed { transform: translateY(3px); filter: brightness(1.25); }
   .touch-brake.is-pressed { background: linear-gradient(145deg, rgba(122, 54, 46, .96), rgba(58, 29, 27, .98)); }
   .touch-accelerate.is-pressed { background: linear-gradient(145deg, rgba(50, 103, 56, .96), rgba(25, 51, 30, .98)); }

@@ -60,20 +60,23 @@ window.PVO = window.PVO || {};
 
     const language = PVO.profile.settings.language;
     const vipProduct = vehicle.vipProduct === true;
+    const vipPriceLabel = language === 'en' ? `₴${vehicle.priceUah}` : `${vehicle.priceUah} грн`;
     const owned = PVO.profile.ownedVehicles.includes(vehicle.id);
     const active = PVO.profile.selectedVehicle === vehicle.id;
     garageName.textContent = vehicleName(vehicle);
     garageDescription.textContent = vehicle.description[language] || vehicle.description.ru;
-    if (vipProduct) garagePrice.textContent = `₴${vehicle.priceUah}`;
+    if (vipProduct) garagePrice.textContent = vipPriceLabel;
     else if (vehicle.price) PVO.setMoneyText(garagePrice, `$${vehicle.price.toLocaleString('en-US')}`);
     else garagePrice.textContent = PVO.t('vehicleFree');
     garageCounter.textContent = `${garageIndex + 1} / ${PVO.VEHICLES.length}`;
     garagePanel.classList.toggle('is-coming-soon', !vehicle.preview && !vipProduct);
     garagePanel.classList.toggle('has-vip-vehicle', vipProduct);
-    garagePlaceholder.hidden = true;
-    garageRarityBadge.hidden = !vehicle.rare;
-    garageVipStatus.hidden = !vipProduct || !PVO.isVip;
-    garageVipStatus.textContent = PVO.t('vipOwned');
+    if (garagePlaceholder) garagePlaceholder.hidden = true;
+    if (garageRarityBadge) garageRarityBadge.hidden = !vehicle.rare;
+    if (garageVipStatus) {
+      garageVipStatus.hidden = !vipProduct || !PVO.isVip;
+      garageVipStatus.textContent = PVO.t('vipOwned');
+    }
     garageAction.classList.toggle('is-vip-purchase', vipProduct && !PVO.isVip);
     if (vipProduct) {
       if (PVO.isVip && owned) {
@@ -117,7 +120,7 @@ window.PVO = window.PVO || {};
     const vehicle = PVO.VEHICLES[garageIndex];
     if (vehicle && vehicle.vipProduct && !PVO.isVip) {
       if (PVO.purchaseVip) PVO.purchaseVip();
-      else {
+      else if (garageVipError) {
         garageVipError.textContent = PVO.t('vipStatusError');
         garageVipError.hidden = false;
       }

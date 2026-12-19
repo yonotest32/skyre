@@ -50,6 +50,12 @@ window.PVO = window.PVO || {};
     return Math.abs(z - riverCenterZ(x)) < riverHalfWidth(x) + margin;
   }
 
+  PVO.isVehicleInWater = function (x, z) {
+    const onBridge = z <= BRIDGE_Z0 + 4 && z >= BRIDGE_Z1 - 4 &&
+      Math.abs(x - BRIDGE_X) <= BRIDGE_HALF_ROAD_WIDTH + 2.8;
+    return !onBridge && isInRiver(x, z, 3);
+  };
+
   // Главная дорога: от стартовой позиции (0, -10) вниз к мосту (x=12) и сквозь городок;
   // также короткая загородная дорога позади позиции (z > 10)
   function mainRoadX(z) {

@@ -1327,7 +1327,7 @@
     if (ammoEmptyEndTimer) return;
     ammoEmptyEndTimer = window.setTimeout(() => {
       ammoEmptyEndTimer = null;
-      const roundsPerShot = PVO.activeWeaponId === 'machinegun2' ? 2 : 1;
+      const roundsPerShot = 1;
       if (state.missionStarted && state.ammo < roundsPerShot && state.reserveAmmo <= 0) {
         PVO.endMission('ammo-empty');
       }
@@ -1345,8 +1345,8 @@
       Array.isArray(PVO.muzzleLocalPositions) ? PVO.muzzleLocalPositions.length : 0
     );
     const dualBarrel = PVO.activeWeaponId === 'machinegun2';
-    const roundsPerShot = dualBarrel ? 2 : 1;
-    if (barrelCount < roundsPerShot) {
+    const roundsPerShot = 1;
+    if (barrelCount < (dualBarrel ? 2 : 1)) {
       state.firing = false;
       console.error('Cannot fire: machine-gun barrel assets are not initialized.');
       return;
@@ -1372,13 +1372,11 @@
       return;
     }
     const ammoType = PVO.AMMUNITION_BY_ID[state.ammoType];
-    const barrelIndices = dualBarrel
-      ? [0, 1]
-      : [(state.barrelIdx + 1) % barrelCount];
-    state.barrelIdx = barrelIndices[barrelIndices.length - 1];
+    const barrelIndices = [state.barrelIdx % barrelCount];
+    state.barrelIdx = (barrelIndices[0] + 1) % barrelCount;
 
     const heatStep = PVO.profile.owned.coolingPro ? 1.1 : PVO.profile.owned.cooling ? 1.5 : 2.35;
-    const heatMultiplier = dualBarrel ? 1.12 : 1;
+    const heatMultiplier = dualBarrel ? 1.12 * 1.5 * 1.3 * 5 : 1;
     state.heat = Math.min(100, state.heat + heatStep * roundsPerShot * heatMultiplier);
     if (state.heat >= 100) {
       state.overheated = true;
@@ -1753,7 +1751,7 @@
       waves: completedWaves,
       ammo: shotsFired,
       earnings: shiftEarnings,
-      ammoEmpty: reason === 'ammo-empty'
+      reason
     });
     if (document.pointerLockElement === canvas) document.exitPointerLock();
   };
@@ -2277,8 +2275,11 @@
     state.vehicleSteering = steeringInput;
     const speed = state.vehicleSpeed;
 
-    if (state.touchBrake) {
-      state.vehicleSpeed = Math.sign(speed) * Math.max(0, Math.abs(speed) - 13 * dt);
+    if (state.touchBrake && speed > 0) {
+      state.vehicleSpeed = Math.max(0, speed - 13 * dt);
+    } else if (state.touchBrake) {
+      const maxReverseSpeed = PVO.activeVehicleId === 'strela10' ? -4.5 : -6;
+      state.vehicleSpeed = Math.max(maxReverseSpeed, speed - 5 * dt);
     } else if (forwardInput > 0) {
       const maxForwardSpeed = PVO.activeVehicleId === 'strela10' ? 11.5 : 17;
       state.vehicleSpeed = speed < 0
@@ -2328,6 +2329,11 @@
       PVO.getTerrainSurfaceHeight(pickup.position.x, pickup.position.z);
     driveNextPosition.y = PVO.getTerrainSurfaceHeight(driveNextPosition.x, driveNextPosition.z) +
       bodyHeightOffset;
+    if (PVO.isVehicleInWater(driveNextPosition.x, driveNextPosition.z)) {
+      pickup.position.copy(driveNextPosition);
+      PVO.endMission('vehicle-drowned');
+      return;
+    }
 
     driveStartPosition.y += 1;
     driveNextPosition.y += 1;
@@ -3342,6 +3348,7 @@
 
     camera.getWorldPosition(listenerPos);
     listenerRight.set(1, 0, 0).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
+    sound.updateVehicleEngine(state.drivingPickup && state.playing, state.vehicleSpeed);
     sound.updateDrones(drones, listenerPos, listenerRight, !state.playing);
 
     renderer.render(scene, camera);

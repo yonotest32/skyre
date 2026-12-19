@@ -59,7 +59,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png?v=20261218-1841">
   <link rel="apple-touch-icon" sizes="180x180" href="icon-180.png?v=20261218-1841">
   <link rel="manifest" href="manifest.json?v=20261218-1841">
-  <link rel="stylesheet" href="css/style.css?v=20261219-0038">
+  <link rel="stylesheet" href="css/style.css?v=20261219-1412">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.3.1/css/all.min.css" integrity="sha512-QeR2VH+lsBE5LSAe1Q5EnTBbe7XTBubt8dG93Y7gidSgdMCr8nVqKcfKAMyN96SV8KDbZVTDXChatu5G2KQGzg==" crossorigin="anonymous" referrerpolicy="no-referrer">
 </head>
 <body class="auth-pending">
@@ -214,7 +214,6 @@
     </button>
     <button id="touch-drive" class="touch-control touch-drive" type="button" aria-label="Сесть за руль пикапа" data-i18n-aria-label="touchDriveEnter" hidden>
       <i class="fa-solid fa-car-side" aria-hidden="true"></i>
-      <span data-i18n="touchDriveEnterShort">СЕСТЬ</span>
     </button>
     <div id="touch-vehicle-controls" role="group" aria-label="Управление машиной" data-i18n-aria-label="touchVehicleControls" hidden>
       <button id="touch-steering" class="touch-control touch-steering" type="button" aria-label="Руль" data-i18n-aria-label="touchSteering">
@@ -225,9 +224,9 @@
           <circle class="steering-wheel-hub" cx="50" cy="50" r="8"></circle>
         </svg>
       </button>
-      <button id="touch-brake" class="touch-control touch-pedal touch-brake" type="button" aria-label="Тормоз" data-i18n-aria-label="touchBrake">
+      <button id="touch-brake" class="touch-control touch-pedal touch-brake" type="button" aria-label="Тормоз и задний ход" data-i18n-aria-label="touchBrake">
         <i class="fa-solid fa-down-long" aria-hidden="true"></i>
-        <span data-i18n="touchBrake">ТОРМОЗ</span>
+        <span data-i18n="touchBrake">ТОРМОЗ/НАЗАД</span>
       </button>
       <button id="touch-accelerate" class="touch-control touch-pedal touch-accelerate" type="button" aria-label="Газ" data-i18n-aria-label="touchAccelerate">
         <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
@@ -241,7 +240,11 @@
       <i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i>
     </button>
     <button id="touch-fire" class="touch-control touch-fire" type="button" aria-label="Огонь" data-i18n-aria-label="touchFire">
-      <i class="fa-solid fa-crosshairs" aria-hidden="true"></i><span data-i18n="touchFire">ОГОНЬ</span>
+      <svg class="ammo-logo" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 2.2 8.5 5.8a4.8 4.8 0 0 0-1.4 3.4v1.4h9.8V9.2a4.8 4.8 0 0 0-1.4-3.4L12 2.2zM7.1 12l-1.2 7a2.5 2.5 0 0 0 2.5 2.9h7.2a2.5 2.5 0 0 0 2.5-2.9l-1.2-7H7.1z"/>
+        <path d="M6.3 18.4h11.4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+      </svg>
+      <span data-i18n="touchFire">ОГОНЬ</span>
     </button>
     <button id="touch-pause" class="touch-control touch-pause" type="button" aria-label="Пауза" data-i18n-aria-label="touchPause">
       <i class="fa-solid fa-bars" aria-hidden="true"></i>
@@ -572,7 +575,7 @@
       <p data-i18n="donorNote">Если вы хотите попасть в этот список, пожалуйста, указывайте свое имя или псевдоним в комментарии, когда отправляете донат в банку.</p>
     </aside>
     <div class="modal-actions support-actions">
-      <a class="menu-btn donate-btn" href="https://send.monobank.ua/jar/2jUS4X2M9k" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-heart" aria-hidden="true"></i><span data-i18n="donate">Пожертвовать</span></a>
+      <a class="menu-btn donate-btn" href="https://send.monobank.ua/jar/2jUS4X2M9k?a=30" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-heart" aria-hidden="true"></i><span data-i18n="donate">Пожертвовать</span></a>
     </div>
   </div>
 </div>
@@ -626,13 +629,13 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="js/firebase-config.js?v=20261218-1841"></script>
-<script src="js/config.js?v=20261219-0308"></script>
+<script src="js/config.js?v=20261219-1640"></script>
 <script src="js/armament.js?v=20261218-2145"></script>
 <script src="js/quests.js?v=20261218-2210"></script>
-<script src="js/shop.js?v=20261218-1937"></script>
+<script src="js/shop.js?v=20261219-1646"></script>
 <script src="js/textures.js?v=20261218-1841"></script>
-<script src="js/audio.js?v=20261218-1945"></script>
-<script src="js/world.js?v=20261219-0025"></script>
+<script src="js/audio.js?v=20261219-1412"></script>
+<script src="js/world.js?v=20261219-1412"></script>
 <script src="js/daynight.js?v=20261218-2010"></script>
 <script src="js/machinegun-model.js?v=20261218-1841"></script>
 <script src="js/machinegun2-model.js?v=20261219-0314"></script>
@@ -642,8 +645,8 @@
 <script src="js/pickup-model2.js?v=20261219-0025"></script>
 <script src="js/pickup-model3.js?v=20261219-0025"></script>
 <script src="js/entities.js?v=20261219-0025"></script>
-<script src="js/hud.js?v=20261219-0320"></script>
-<script src="js/main.js?v=20261219-0320"></script>
+<script src="js/hud.js?v=20261219-1420"></script>
+<script src="js/main.js?v=20261219-1422"></script>
 <script src="js/auth.js?v=20261218-2145"></script>
 </body>
 </html>

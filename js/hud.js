@@ -503,7 +503,14 @@ window.PVO = window.PVO || {};
         document.getElementById('shift-results-earnings'),
         '$+' + results.earnings.toLocaleString(locale)
       );
-      document.getElementById('shift-results-reason').hidden = !results.ammoEmpty;
+      const reasonKeys = {
+        'ammo-empty': 'ammoDepletedMessage',
+        'vehicle-drowned': 'vehicleDrownedMessage'
+      };
+      const reasonKey = reasonKeys[results.reason];
+      const reason = document.getElementById('shift-results-reason');
+      reason.hidden = !reasonKey;
+      if (reasonKey) reason.textContent = PVO.t(reasonKey);
       overlay.style.display = 'none';
       hud.style.display = 'none';
       shiftResultsScreen.hidden = false;
@@ -906,7 +913,7 @@ window.PVO = window.PVO || {};
       else if (state.overheated) hint.textContent = PVO.t('overheatedHint');
       else if (state.drivingPickup) hint.textContent = PVO.t('drivingHint');
       else if (!state.onTurret) hint.textContent = PVO.t('walkingHint');
-      else if (state.ammo < (PVO.activeWeaponId === 'machinegun2' ? 2 : 1) &&
+      else if (state.ammo < 1 &&
           state.reserveAmmo <= 0) hint.textContent = PVO.t('ammoOutOfStock');
       else if (state.ammo < 35 && state.reserveAmmo > 0) hint.textContent = PVO.t('lowAmmoHint');
       else hint.textContent = '';
@@ -931,12 +938,6 @@ window.PVO = window.PVO || {};
         if (touchDrive.getAttribute('aria-label') !== driveLabel) {
           touchDrive.setAttribute('aria-label', driveLabel);
         }
-        const driveText = touchDrive.querySelector('span');
-        if (driveText) {
-          driveText.textContent = PVO.t(state.drivingPickup
-            ? 'touchDriveExitShort'
-            : 'touchDriveEnterShort');
-        }
         const driveIcon = touchDrive.querySelector('i');
         if (driveIcon) {
           driveIcon.className = `fa-solid ${state.drivingPickup ? 'fa-right-from-bracket' : 'fa-car-side'}`;
@@ -951,10 +952,10 @@ window.PVO = window.PVO || {};
         touchVehicleControls.hidden = !state.drivingPickup;
       }
       if (touchFire) {
-        touchFire.hidden = state.drivingPickup;
+        touchFire.hidden = !state.onTurret || state.drivingPickup;
       }
       if (touchReload) {
-        touchReload.hidden = state.drivingPickup;
+        touchReload.hidden = !state.onTurret || state.drivingPickup;
       }
       if (touchZoom) {
         touchZoom.hidden = !state.onTurret || state.drivingPickup;

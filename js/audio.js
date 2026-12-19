@@ -9,6 +9,7 @@ window.PVO = window.PVO || {};
       this.noiseBuf = null;
       this.master = null;
       this.droneChannels = [];
+      this.vehicleEngine = null;
       this.enabled = false;
       this.volume = 1;
       this.reloadAudioFailed = false;
@@ -91,6 +92,32 @@ window.PVO = window.PVO || {};
         osc2.start();
         this.droneChannels.push({ osc, osc2, filter, gain, panner });
       }
+
+      const engineOsc = this.ctx.createOscillator();
+      engineOsc.type = 'sawtooth';
+      engineOsc.frequency.value = 42;
+      const engineOvertone = this.ctx.createOscillator();
+      engineOvertone.type = 'square';
+      engineOvertone.frequency.value = 84;
+      const engineFilter = this.ctx.createBiquadFilter();
+      engineFilter.type = 'lowpass';
+      engineFilter.frequency.value = 210;
+      engineFilter.Q.value = 0.7;
+      const engineGain = this.ctx.createGain();
+      engineGain.gain.value = 0.0001;
+      engineOsc.connect(engineFilter);
+      engineOvertone.connect(engineFilter);
+      engineFilter.connect(engineGain);
+      engineGain.connect(this.master);
+      engineOsc.start();
+      engineOvertone.start();
+      this.vehicleEngine = {
+        oscillator: engineOsc,
+        overtone: engineOvertone,
+        filter: engineFilter,
+        gain: engineGain
+      };
+
       this.enabled = true;
       this.loadExplosionAudio();
     }
@@ -127,8 +154,23 @@ window.PVO = window.PVO || {};
         this.droneChannels.forEach(channel => {
           channel.gain.gain.setTargetAtTime(0.0001, now, 0.02);
         });
+        if (this.vehicleEngine) {
+          this.vehicleEngine.gain.gain.setTargetAtTime(0.0001, now, 0.02);
+        }
         if (this.master) this.master.gain.setTargetAtTime(0.0001, now, 0.02);
       }
+    }
+
+    updateVehicleEngine(isRunning, speed) {
+      if (!this.enabled || !this.ctx || !this.vehicleEngine) return;
+      const now = this.ctx.currentTime;
+      const speedRatio = THREE.MathUtils.clamp(Math.abs(speed) / 17, 0, 1);
+      const baseFrequency = 42 + speedRatio * 34;
+      this.vehicleEngine.oscillator.frequency.setTargetAtTime(baseFrequency, now, 0.12);
+      this.vehicleEngine.overtone.frequency.setTargetAtTime(baseFrequency * 2, now, 0.12);
+      this.vehicleEngine.filter.frequency.setTargetAtTime(210 + speedRatio * 320, now, 0.14);
+      const gain = isRunning ? 0.035 + speedRatio * 0.025 : 0.0001;
+      this.vehicleEngine.gain.gain.setTargetAtTime(gain, now, 0.14);
     }
 
     playShot(barrelIdx) {
